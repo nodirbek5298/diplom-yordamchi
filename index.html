@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitiruv — Diplom ishi yordamchisi (tekin)</title>
+<style>
+:root{--f:#0e7c86;--d:#12355b;--g:#c9a227;--c:#fbf5e6;--r:#b3352b}
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--d);background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cpath d='M40 6l8 14 16-4-4 16 14 8-14 8 4 16-16-4-8 14-8-14-16 4 4-16-14-8 14-8-4-16 16 4z' fill='none' stroke='%230e7c86' stroke-opacity='.16' stroke-width='1.5'/%3E%3Ccircle cx='40' cy='40' r='6' fill='%23c9a227' fill-opacity='.2'/%3E%3C/svg%3E")}
+header{background:var(--d);color:#fff;text-align:center;padding:26px 14px 22px;border-bottom:6px solid var(--g);position:relative}
+header:after{content:"";position:absolute;left:0;right:0;bottom:-16px;height:10px;background:repeating-linear-gradient(90deg,var(--f) 0 14px,var(--g) 14px 20px,var(--r) 20px 34px,var(--c) 34px 40px)}
+h1{margin:0;font-size:28px;letter-spacing:.5px}header p{margin:6px 0 0;opacity:.85;font-size:15px}
+.badge{display:inline-block;background:var(--g);color:var(--d);border-radius:20px;padding:3px 12px;font-size:13px;font-weight:bold;margin-top:10px}
+main{max-width:640px;margin:34px auto 60px;padding:0 14px}
+.card{background:#fffdf7;border:2px solid var(--f);border-radius:6px 22px 6px 22px;padding:18px;margin-bottom:18px;box-shadow:5px 5px 0 rgba(14,124,134,.18)}
+h2{margin:0 0 12px;font-size:18px;color:var(--f);display:flex;align-items:center;gap:8px}
+h2:before{content:"✦";color:var(--g)}
+label{display:block;font-size:14px;margin:10px 0 4px;font-weight:bold}
+input,select,textarea{width:100%;padding:11px;border:1.5px solid #c9bfa3;border-radius:10px;font:inherit;background:#fff;color:var(--d)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--f)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{display:flex;gap:8px;flex-wrap:wrap}
+.opt button{flex:1;min-width:110px;padding:11px;border:2px solid #c9bfa3;background:#fff;border-radius:10px;font:inherit;cursor:pointer;color:var(--d)}
+.opt button.on{border-color:var(--f);background:#e3f4f4;font-weight:bold}
+.mini{width:100%;aspect-ratio:3/4;background:#fff;border:1px solid #bbb;padding:6px;font-size:9px;text-align:center}
+.go{width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(90deg,var(--f),var(--d));color:#fff;font:bold 18px Georgia,serif;cursor:pointer;border-bottom:4px solid var(--g)}
+.go:disabled{opacity:.6}
+.sm{padding:10px;font-size:15px;border-radius:10px}
+.bar{height:12px;background:#e6dcc0;border-radius:8px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--f) 0 10px,var(--g) 10px 20px);transition:width .4s}
+#log{font-size:14px;min-height:20px}
+.note{font-size:13px;background:#fff4d6;border-left:4px solid var(--g);padding:8px 10px;border-radius:4px;margin-top:10px}
+.dl{display:flex;gap:10px;margin-top:12px}.dl button{flex:1}
+#doc{display:none;background:#fff;border:1px solid #bbb;padding:22px;margin-top:14px;max-height:420px;overflow:auto;font:14px 'Times New Roman',serif;text-align:justify;color:#000}
+@media print{body *{visibility:hidden}#doc,#doc *{visibility:visible}#doc{position:absolute;left:0;top:0;max-height:none;border:0;display:block!important}}
+</style></head><body>
+<header><h1>🏛 Bitiruv</h1><p>Diplom ishi yordamchisi — titul, reja, matn, Word fayl</p><span class="badge">100% TEKIN · ro'yxatdan o'tish shart emas</span></header>
+<main>
+<div class="card"><h2>Mavzu</h2>
+<label>Diplom ishi mavzusi</label><textarea id="mavzu" rows="2" placeholder="Masalan: Raqamli iqtisodiyot va uning O'zbekistondagi rivoji"></textarea>
+<label>Fan / yo'nalish</label><input id="fan" placeholder="Masalan: Menejment">
+<label>Betlar soni: <span id="bn">60</span> bet</label><input type="range" id="bet" min="40" max="90" step="5" value="60" oninput="bn.textContent=this.value">
+<label>Qo'shimcha ma'lumot (ixtiyoriy)</label><textarea id="extra" rows="2" placeholder="Masalan: amaliy misollar ko'proq bo'lsin, 2020-yildan keyingi manbalar"></textarea></div>
+
+<div class="card"><h2>Til va tuzilma</h2>
+<div class="opt" id="lang"><button class="on" data-v="o'zbek tilida (lotin)">O'zbek</button><button data-v="ўзбек тилида (кирилл)">Ўзбек (кирилл)</button><button data-v="rus tilida">Rus</button><button data-v="ingliz tilida">Eng</button></div>
+<div class="note">Tuzilma: titul, mundarija, kirish, 3 bob (har birida 2 paragraf), xulosa, takliflar, adabiyotlar.</div></div>
+
+<div class="card"><h2>Titul ma'lumotlari</h2>
+<label>Vazirlik</label><select id="vaz"><option>O'ZBEKISTON RESPUBLIKASI OLIY TA'LIM, FAN VA INNOVATSIYALAR VAZIRLIGI</option><option>O'ZBEKISTON RESPUBLIKASI TA'LIM VA ILM-FAN VAZIRLIGI</option></select>
+<label>Universitet yoki institut</label><input id="uni" placeholder="Masalan: Toshkent kimyo-texnologiya instituti">
+<div class="row"><div><label>Fakultet</label><input id="fak"></div><div><label>Guruh</label><input id="gur"></div></div>
+<label>Bajardi (F.I.SH.)</label><input id="baj">
+<label>Ilmiy rahbar</label><input id="rah" placeholder="Masalan: i.f.n., dots. Yusupova M.">
+<label>Shahar va yil</label><input id="sh" placeholder="Toshkent — 2026">
+<label>Titul dizayni</label>
+<div class="row"><div class="opt" style="display:block"><button class="on" id="d1" onclick="sd(1)" style="width:100%"><div class="mini"><b>1-titul</b><hr>klassik, qora-oq</div></button></div>
+<div class="opt" style="display:block"><button id="d2" onclick="sd(2)" style="width:100%"><div class="mini" style="border:3px double #0e7c86;color:#0e7c86"><b>2-titul</b><hr>ramkali, naqshli</div></button></div></div></div>
+
+<div class="card"><h2>AI kaliti (ixtiyoriy)</h2>
+<div class="row"><div><label>Xizmat</label><select id="kp"><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option></select></div><div><label>API kalit</label><input id="kk" type="password" placeholder="sk-... / AIza... " autocomplete="off"></div></div>
+<div class="row" style="margin-top:10px"><button class="go sm" onclick="ks()">Saqlash</button><button class="go sm" style="background:var(--r)" onclick="kd()">O'chirish</button></div>
+<div class="note" id="kn">Kalit faqat shu qurilma brauzerida saqlanadi, serverga yuborilmaydi. Kiritilmasa, tekin AI ishlatiladi. Umumiy kompyuterda ishlatsangiz, keyin «O'chirish»ni bosing.</div></div>
+
+<button class="go" id="go" onclick="run()">Diplom ishini yaratish — TEKIN</button>
+<div class="card" style="margin-top:18px"><h2>Jarayon</h2><div class="bar"><i id="pb"></i></div><div id="log">Tayyor. Ma'lumotlarni to'ldirib, tugmani bosing.</div>
+<div class="dl" id="dl" style="display:none"><button class="go" onclick="dw()">⬇ Word (.doc)</button><button class="go" onclick="print()">🖨 PDF</button></div>
+<div class="note">⚠ Sun'iy intellekt xato qilishi mumkin: adabiyotlar, raqamlar va havolalarni albatta tekshiring, matnni o'zingiz tahrir qiling. Yaratish 10–25 daqiqa olishi mumkin, sahifani yopmang.</div>
+<div id="doc"></div></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),sl=ms=>new Promise(r=>setTimeout(r,ms));
+let D=1,html='';
+function sd(n){D=n;d1.className=n==1?'on':'';d2.className=n==2?'on':''}
+document.querySelectorAll('#lang button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#lang button').forEach(x=>x.className='');b.className='on'});
+const L=()=>document.querySelector('#lang .on').dataset.v;
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+/* AI kaliti: faqat brauzer localStorage'da */
+function K(){try{return JSON.parse(localStorage.getItem('aik')||'{}')}catch(e){return{}}}
+function ks(){const k=$('kk').value.trim();if(!k){alert('Kalitni kiriting');return}try{localStorage.setItem('aik',JSON.stringify({p:$('kp').value,k}));$('kk').value='';$('kn').textContent='✅ Kalit saqlandi ('+$('kp').value+'). Endi shu kalit ishlatiladi.'}catch(e){alert('Brauzer saqlashga ruxsat bermadi')}}
+function kd(){try{localStorage.removeItem('aik')}catch(e){}$('kk').value='';$('kn').textContent='Kalit o\'chirildi. Tekin AI ishlatiladi.'}
+(()=>{const s=K();if(s.k){$('kp').value=s.p;$('kn').textContent='✅ Saqlangan kalit bor ('+s.p+'). Endi shu kalit ishlatiladi.'}})();
+async function viaKey(sys,p,s){let u,h={'Content-Type':'application/json'},b,g;
+if(s.p=='openai'){u='https://api.openai.com/v1/chat/completions';h.Authorization='Bearer '+s.k;b={model:'gpt-4o-mini',messages:[{role:'system',content:sys},{role:'user',content:p}]};g=j=>j.choices[0].message.content}
+else if(s.p=='gemini'){u='https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+encodeURIComponent(s.k);b={systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:p}]}]};g=j=>j.candidates[0].content.parts.map(x=>x.text||'').join('')}
+else{u='https://api.anthropic.com/v1/messages';h['x-api-key']=s.k;h['anthropic-version']='2023-06-01';h['anthropic-dangerous-direct-browser-access']='true';b={model:'claude-haiku-5-5',max_tokens:4000,system:sys,messages:[{role:'user',content:p}]};g=j=>j.content.map(x=>x.text||'').join('')}
+for(let i=0;i<3;i++){try{const r=await fetch(u,{method:'POST',headers:h,body:JSON.stringify(b)});if(r.status==401||r.status==403||r.status==400)throw new Error('Kalit xatosi ('+r.status+'): kalit yoki xizmat noto\'g\'ri, yoki hisobda mablag\' yo\'q.');if(r.ok)return g(await r.json());}catch(e){if(/Kalit xatosi/.test(e.message))throw e}await sl(3000*(i+1))}throw new Error('AI xizmati javob bermadi. Birozdan keyin qayta urinib ko\'ring.')}
+async function ai(p){const sys='Sen tajribali akademik yozuvchisan. Faqat so\'ralgan matnni yoz: sarlavha, markdown belgilari (#, *, **), kirish so\'zlari va izohlarsiz. Matn ilmiy uslubda, '+L()+' bo\'lsin.';const s=K();if(s.k)return viaKey(sys,p,s);
+for(let i=0;i<4;i++){try{const r=await fetch('https://text.pollinations.ai/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:[{role:'system',content:sys},{role:'user',content:p}]})});if(r.ok){const t=await r.text();if(t.length>40)return t}}catch(e){}await sl(2500*(i+1))}throw new Error('Tekin AI javob bermadi. Birozdan keyin qayta urinib ko\'ring.')}
+const clean=t=>t.replace(/[#*_`]/g,'').trim().split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('');
+const log=m=>$('log').textContent=m,pr=v=>$('pb').style.width=v+'%';
+async function sec(title,W,ctx){let out='',parts=Math.max(1,Math.ceil(W/600)),prev='';for(let k=1;k<=parts;k++){const t=await ai(`Diplom ishi mavzusi: "${ctx.m}". Fan: ${ctx.f}. Bo'lim: "${title}". Taxminan ${Math.round(W/parts)} so'z yoz (${k}/${parts}-qism).${prev?' Oldingi qism oxiri: "'+prev+'". Takrorlamasdan davom ettir.':''} ${ctx.e}`);out+=clean(t);prev=t.slice(-250).replace(/\n/g,' ')}return out}
+async function run(){const m=$('mavzu').value.trim(),f=$('fan').value.trim();if(!m){alert('Mavzuni kiriting');return}
+$('go').disabled=true;$('dl').style.display='none';$('doc').style.display='none';
+const ctx={m,f:f||'umumiy',e:$('extra').value.trim()};const P=+$('bet').value,tw=P*280;
+try{log('Reja tuzilmoqda...');pr(3);
+let pl=await ai(`"${m}" mavzusida diplom ishi uchun reja tuz. Aniq shu formatda, har qatorda bittadan, boshqa hech narsa yozma:\nB1|1-bob nomi\nP1.1|paragraf nomi\nP1.2|paragraf nomi\nB2|...\nP2.1|...\nP2.2|...\nB3|...\nP3.1|...\nP3.2|...`);
+const names={};pl.split('\n').forEach(l=>{const x=l.trim().match(/^([BP]\d(?:\.\d)?)\s*\|\s*(.+)$/);if(x)names[x[1]]=x[2].replace(/[*#]/g,'')});
+const secs=[];for(let b=1;b<=3;b++){secs.push({t:`${b}-BOB. ${(names['B'+b]||'Mavzuning nazariy asoslari').toUpperCase()}`,h:1});for(let p=1;p<=2;p++)secs.push({t:`${b}.${p}. ${names['P'+b+'.'+p]||'Paragraf '+b+'.'+p}`,W:tw*.72/6})}
+const all=[{t:'KIRISH',h:2,W:tw*.12},...secs,{t:'XULOSA',h:2,W:tw*.05},{t:'TAKLIF VA TAVSIYALAR',h:2,W:tw*.03}];
+let body='',toc='',n=0,tot=all.filter(a=>a.W).length+1;
+for(const a of all){if(a.h==1){body+=`<h2 style="page-break-before:always;text-align:center">${esc(a.t)}</h2>`;toc+=`<p><b>${esc(a.t)}</b></p>`;continue}
+log(`Yozilmoqda: ${a.t} (${++n}/${tot})`);pr(5+n/tot*85);
+if(a.h==2){body+=`<h2 style="page-break-before:always;text-align:center">${a.t}</h2>`;toc+=`<p><b>${a.t}</b></p>`}else{body+=`<h3>${esc(a.t)}</h3>`;toc+=`<p style="margin-left:24px">${esc(a.t)}</p>`}
+body+=await sec(a.t,a.W,ctx)}
+log('Adabiyotlar tuzilmoqda...');pr(94);
+const ad=await ai(`"${m}" mavzusi bo'yicha 25 ta adabiyot ro'yxati tuz: avval O'zbekiston qonunlari va Prezident farmonlari, keyin darsliklar, so'ng ilmiy maqolalar. Faqat haqiqatan mavjud, tanilgan manbalarni yoz. Har qator raqamsiz, alohida.`);
+const lst=ad.replace(/[#*]/g,'').split('\n').map(x=>x.trim().replace(/^\d+[\.\)]\s*/,'')).filter(Boolean).map((x,i)=>`<p>${i+1}. ${esc(x)}</p>`).join('');
+toc+='<p><b>FOYDALANILGAN ADABIYOTLAR</b></p>';
+body+='<h2 style="page-break-before:always;text-align:center">FOYDALANILGAN ADABIYOTLAR</h2>'+lst;
+html=cover()+`<h2 style="page-break-before:always;text-align:center">MUNDARIJA</h2>`+toc+body;
+$('doc').innerHTML=html;$('doc').style.display='block';$('dl').style.display='flex';pr(100);log('✅ Tayyor! Yuklab oling, so\'ng matnni tekshirib chiqing.')}
+catch(e){log('❌ '+e.message)}$('go').disabled=false}
+function cover(){const v=x=>esc($(x).value)||'______________________';const m=esc($('mavzu').value);
+const b=D==2?'border:4px double #0e7c86;padding:30px;':'';const c=D==2?'color:#0e7c86;':'';
+return `<div style="text-align:center;${b}${c}font-size:14pt"><p><b>${esc($('vaz').value)}</b></p><p><b>${v('uni').toUpperCase()}</b></p><p>${v('fak')} fakulteti, ${v('gur')} guruh</p>${D==2?'<p style="font-size:30pt">❖ ✦ ❖</p>':'<br>'}<p style="font-size:14pt">«${m}»</p><p>mavzusidagi</p><h1 style="font-size:26pt;letter-spacing:2px">DIPLOM ISHI</h1><br><br><p style="text-align:right">Bajardi: <b>${v('baj')}</b></p><p style="text-align:right">Ilmiy rahbar: <b>${v('rah')}</b></p><br><br><br><p>${esc($('sh').value)}</p></div>`}
+function dw(){const h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>@page{size:A4;margin:2cm 1.5cm 2cm 3cm}body{font-family:"Times New Roman";font-size:14pt;line-height:150%}p{text-align:justify;text-indent:1.25cm;margin:0}</style></head><body>'+html+'</body></html>';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',h],{type:'application/msword'}));a.download='diplom_ishi.doc';a.click()}
+</script></body></html>
