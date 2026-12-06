@@ -209,7 +209,11 @@
       <button type="button" data-t="oq"><span class="sw" style="background:#fff;border-color:#0e8a94"></span>Oq</button>
       <button type="button" data-t="qogoz"><span class="sw" style="background:#f8f3e6;border-color:#b3352b"></span>Qog'oz</button>
       <button type="button" data-t="yashil"><span class="sw" style="background:#0f3d2e;border-color:#f5d76e"></span>Yashil</button>
+      <button type="button" data-t="binafsha"><span class="sw" style="background:#2a1b4a;border-color:#ffb86b"></span>Binafsha</button>
     </div>
+    <label for="tqImg">Rasmlar</label>
+    <select id="tqImg"><option value="1">Ha — har bir slaydga mos rasm (AI chizadi)</option><option value="0">Yo'q — faqat dizayn va matn</option></select>
+    <input type="file" id="tqFile" accept="image/*" hidden>
     <button class="btn" type="button" id="tqGo">Slaydlarni yaratish</button>
     <div class="bar" id="tqBar" hidden><i id="tqPb"></i></div>
     <div id="tqStatus" class="status" aria-live="polite"></div>
@@ -217,7 +221,7 @@
 
   <section class="card" id="tqResult" hidden>
     <h2>Slaydlar</h2>
-    <p class="note top">Matnni slaydning o'zida tahrirlang — o'zgarishlar avtomatik saqlanadi. ↻ — slaydni qayta yozish, ✕ — o'chirish.</p>
+    <p class="note top">Matnni slaydning o'zida tahrirlang — o'zgarishlar avtomatik saqlanadi. Har slayd ustida: tartibni tanlash, 🖼 rasmni almashtirish, 📁 o'z rasmingizni qo'yish, ↻ qayta yozish, ✕ o'chirish. Rasmlar birinchi marta 10–30 soniyada chiziladi.</p>
     <div id="slides"></div>
     <button class="btn ghost slim" type="button" id="tqAdd">+ Bo'sh slayd qo'shish</button>
     <div class="grid2">

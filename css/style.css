@@ -142,39 +142,84 @@ output{color:var(--teal);font-weight:700}
 .btn.slim{padding:10px;font-size:14px;margin-top:4px}
 
 /* ---------- Taqdimot ---------- */
-.themes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-@media(max-width:420px){.themes{grid-template-columns:1fr 1fr}}
+.themes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+@media(max-width:460px){.themes{grid-template-columns:repeat(3,1fr)}}
 .themes button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border:1.5px solid #d6ccb0;background:#fff;border-radius:12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
 .themes button.on{border-color:var(--teal);background:var(--teal-soft);font-weight:700}
 .sw{width:44px;height:26px;border-radius:5px;border:3px solid;border-width:0 0 4px 0;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 
-.sl-wrap{margin:0 0 18px}
-.sl-bar{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px;color:var(--muted);font-weight:600}
-.sl-bar span{flex:1}
-.sl-bar button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer;color:var(--navy);font-size:14px}
+/* Slaydlar */
+.sl-wrap{margin:0 0 20px}
+.sl-bar{display:flex;align-items:center;gap:5px;margin-bottom:6px;font-size:13px;color:var(--muted);font-weight:600;flex-wrap:wrap}
+.sl-bar span{flex:1;min-width:60px}
+.sl-bar button,.sl-bar select{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 8px;cursor:pointer;color:var(--navy);font-size:14px;width:auto}
+.sl-bar select{font-size:12px;padding:4px 6px}
 .sl-bar button:hover{border-color:var(--teal);color:var(--teal)}
 .sl-bar button:disabled{opacity:.4}
-.slide{container-type:inline-size;position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 4px 16px rgba(11,42,74,.18);
-  --bg:#0b2a4a;--tc:#d4a72c;--fg:#fff;--ac:#0e8a94;background:var(--bg);color:var(--fg);font-family:Arial,"Segoe UI",sans-serif}
-.slide.th-oq{--bg:#fff;--tc:#0b2a4a;--fg:#1d2b3a;--ac:#0e8a94}
-.slide.th-qogoz{--bg:#f8f3e6;--tc:#0e8a94;--fg:#1d2b3a;--ac:#b3352b}
-.slide.th-yashil{--bg:#0f3d2e;--tc:#f5d76e;--fg:#fff;--ac:#3fb68b}
-.slide:before{content:"";position:absolute;left:0;top:0;bottom:0;width:1.4cqw;background:var(--ac)}
-.slide:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.6cqw;
-  background:repeating-linear-gradient(90deg,var(--ac) 0 3cqw,var(--tc) 3cqw 4.2cqw,var(--bg) 4.2cqw 5cqw)}
-.slide .in{position:absolute;inset:5cqw 6cqw 6cqw 7cqw;display:flex;flex-direction:column}
-.slide h3{margin:0 0 2.2cqw;font-size:4.4cqw;line-height:1.15;color:var(--tc);font-weight:700}
-.slide ul{margin:0;padding-left:3cqw;font-size:2.5cqw;line-height:1.4;flex:1;overflow:hidden}
-.slide li{margin-bottom:1.1cqw}
+
+/* Slayd: barcha o'lchamlar slayd kengligiga nisbatan (cqw) */
+.slide{container-type:inline-size;position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 6px 22px rgba(11,42,74,.22);
+  --bg:#0b2a4a;--tc:#d4a72c;--fg:#fff;--ac:#0e8a94;--card:#12385f;
+  color:var(--fg);font-family:Arial,"Segoe UI",sans-serif;
+  background:radial-gradient(circle at 100% 0,color-mix(in srgb,var(--ac) 32%,transparent) 0 21cqw,transparent 21.3cqw),
+             radial-gradient(circle at 0 100%,color-mix(in srgb,var(--tc) 20%,transparent) 0 12cqw,transparent 12.3cqw),var(--bg)}
+.slide.th-oq{--bg:#fff;--tc:#0b2a4a;--fg:#1d2b3a;--ac:#0e8a94;--card:#eaf5f6}
+.slide.th-qogoz{--bg:#f8f3e6;--tc:#0b2a4a;--fg:#1d2b3a;--ac:#b3352b;--card:#fffdf8}
+.slide.th-yashil{--bg:#0f3d2e;--tc:#f5d76e;--fg:#fff;--ac:#3fb68b;--card:#15523e}
+.slide.th-binafsha{--bg:#2a1b4a;--tc:#ffb86b;--fg:#fff;--ac:#9b6bff;--card:#3a2766}
+.slide:after{content:"";position:absolute;left:6cqw;bottom:2.6cqw;width:9cqw;height:.45cqw;background:var(--tc);border-radius:1cqw}
+.slide .num{position:absolute;right:2.6cqw;bottom:1.8cqw;font-size:1.5cqw;opacity:.75;z-index:2}
+.slide .txt{position:absolute;inset:4.6cqw 6cqw 6cqw 6cqw;display:flex;flex-direction:column;z-index:1}
+.slide h3{margin:0;font-size:3.7cqw;line-height:1.15;color:var(--tc);font-weight:800}
+.slide .bar{display:block;width:7cqw;height:.55cqw;background:var(--ac);border-radius:1cqw;margin:1.6cqw 0 2.4cqw}
+.slide ul{margin:0;padding-left:2.6cqw;font-size:2.3cqw;line-height:1.38;overflow:hidden}
+.slide li{margin-bottom:1cqw}
 .slide li::marker{color:var(--ac)}
-.slide .num{position:absolute;right:2.4cqw;bottom:2.6cqw;font-size:1.6cqw;opacity:.7}
-.slide.cover .in{justify-content:center;text-align:center;align-items:center}
-.slide.cover h3{font-size:5cqw;margin-bottom:3cqw}
-.slide.cover .who{font-size:2.2cqw;line-height:1.6;opacity:.95}
+.slide [contenteditable]:focus{outline:2px dashed var(--ac);outline-offset:3px}
+
+/* Rasm o'ngda / chapda */
+.slide .pic{position:absolute;top:0;bottom:0;width:44cqw;background:var(--card);z-index:1}
+.slide .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.slide .pic.noimg img{display:none}
+.slide .pic.noimg{background:repeating-linear-gradient(45deg,var(--card) 0 2cqw,color-mix(in srgb,var(--ac) 25%,var(--bg)) 2cqw 4cqw)}
+.slide.l-img-r .pic{right:0;border-left:.9cqw solid var(--ac)}
+.slide.l-img-l .pic{left:0;border-right:.9cqw solid var(--ac)}
+.slide.l-img-r .txt{right:48cqw}
+.slide.l-img-l .txt{left:50cqw;right:5cqw}
+.slide.l-img-l:after{left:50cqw}
+
+/* Kartochkalar */
+.slide.l-cards ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:1.6cqw;counter-reset:c;flex:1;align-content:start}
+.slide.l-cards ul.c3{grid-template-columns:repeat(3,1fr)}
+.slide.l-cards li{background:var(--card);border-radius:1.3cqw;padding:5.4cqw 1.8cqw 1.8cqw;margin:0;position:relative;counter-increment:c;box-shadow:0 .3cqw 1cqw rgba(0,0,0,.12)}
+.slide.th-qogoz.l-cards li,.slide.th-oq.l-cards li{border:1px solid color-mix(in srgb,var(--ac) 25%,transparent)}
+.slide.l-cards li::before{content:counter(c);position:absolute;left:1.8cqw;top:1.6cqw;width:3cqw;height:3cqw;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;font-weight:800;font-size:1.5cqw}
+
+/* Bosqichlar */
+.slide.l-steps ul{list-style:none;padding:0;display:flex;gap:1.6cqw;counter-reset:c;position:relative;margin-top:2cqw}
+.slide.l-steps ul:before{content:"";position:absolute;left:5cqw;right:5cqw;top:2.1cqw;height:.4cqw;background:var(--ac)}
+.slide.l-steps li{flex:1;text-align:center;padding-top:6.4cqw;position:relative;counter-increment:c;margin:0}
+.slide.l-steps li::before{content:counter(c);position:absolute;left:50%;top:0;transform:translateX(-50%);width:4.6cqw;height:4.6cqw;border-radius:50%;background:var(--tc);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:2cqw;box-shadow:0 0 0 .7cqw var(--bg)}
+
+/* Katta raqam */
+.slide .row{display:flex;gap:3cqw;flex:1;min-height:0}
+.slide .row ul{flex:1}
+.slide .kbox{flex:0 0 33cqw;background:var(--card);border-radius:1.5cqw;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2cqw;border-bottom:.8cqw solid var(--ac)}
+.slide .kv{font-size:7.5cqw;font-weight:900;color:var(--tc);line-height:1}
+.slide .kd{font-size:1.9cqw;margin-top:1.4cqw;line-height:1.3}
+
+/* Titul va yakun */
+.slide.cover .pic,.slide.end .pic{left:0;right:0;width:auto;border:0;z-index:0}
+.slide .ov{position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 95%,transparent) 0 52%,color-mix(in srgb,var(--bg) 30%,transparent))}
+.slide.cover .txt{right:38cqw;justify-content:center}
+.slide.cover h3{font-size:4.6cqw}
+.slide.cover .who{font-size:1.9cqw;line-height:1.6}
 .slide.cover .who p{margin:0}
-.slide.end .in{justify-content:center;align-items:center}
-.slide.end h3{font-size:5.4cqw;text-align:center}
-.slide [contenteditable]:focus{outline:2px dashed var(--ac);outline-offset:4px}
+.slide.end .ov{background:color-mix(in srgb,var(--bg) 72%,transparent)}
+.slide.end .txt{justify-content:center;align-items:center;text-align:center}
+.slide.end h3{font-size:5.4cqw}
+.slide.end .bar{margin:2cqw auto 0}
+.slide.end:after,.slide.cover:after{display:none}
 .sl-notes{width:100%;margin-top:6px;font-size:13px;padding:8px 10px;border-radius:10px;min-height:0}
 
 @media print{

@@ -17,7 +17,9 @@ Bosh sahifada ikkita bo'lim bor: **📘 Diplom ishi** (`#diplom`) va **📊 Taqd
 
 ## Taqdimot
 
-- Mavzu, slaydlar soni (6–15), maqsad (himoya, seminar, konferensiya), til va 4 xil dizayn
+- Mavzu, slaydlar soni (6–15), maqsad (himoya, seminar, konferensiya), til va 5 xil dizayn
+- **Dizaynli tartiblar:** rasm o'ngda/chapda, raqamli kartochkalar, bosqichlar, katta raqam (statistika), ro'yxat — avtomatik almashadi yoki qo'lda tanlanadi
+- **Rasmlar:** har slaydga mavzuga mos rasm (tekin AI — Pollinations), titulda fon rasm; 🖼 rasmni almashtirish, 📁 o'z rasmingizni qo'yish
 - **Diplom ishidan olish:** mavzu, ism, reja va diplom xulosasi taqdimotga avtomatik o'tadi
 - Har bir slayd: sarlavha, 3–5 punkt va ma'ruzachi izohi; titul va «rahmat» slaydlari avtomatik
 - Slaydni o'zida tahrirlash, qayta yozish (↻), o'chirish, tartibini o'zgartirish, yangi slayd qo'shish
