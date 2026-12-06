@@ -7,7 +7,17 @@ const AI = (() => {
   const GEMINI_FALLBACK = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
   const GBASE = 'https://generativelanguage.googleapis.com/v1beta/models';
   const GEMINI_IMG_FALLBACK = ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview'];
-  let geminiCache = null, gImgCache = null, listCache = null;
+  let geminiCache = null, gImgCache = null, listCache = null, noThink = false;
+  /* Kutish haqida xabar (masalan: «qayta urinish 2/8») — sahifa holat qatorida ko'rsatadi */
+  let notify = () => {};
+  const onWait = fn => { notify = fn || (() => {}); };
+  /* Javob kelmasa, so'rov ms dan keyin to'xtatiladi va qayta urinish bo'ladi (cheksiz kutib qolmaslik uchun) */
+  async function tfetch(url, opt, ms) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+    try { return await fetch(url, Object.assign({}, opt, { signal: ac.signal })); }
+    catch (e) { throw e.name === 'AbortError' ? new Error(`${Math.round(ms / 1000)} soniyada javob kelmadi`) : e; }
+    finally { clearTimeout(t); }
+  }
   const ver = n => (n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1] * 1;
 
   /* Kalit uchun ochiq modellar nomlari (generateContent qila oladiganlari) */
@@ -55,10 +65,10 @@ const AI = (() => {
       let r;
       try {
         await online();
-        r = await fetch(`${GBASE}/${m}:generateContent?key=${encodeURIComponent(s.k)}`, {
+        r = await tfetch(`${GBASE}/${m}:generateContent?key=${encodeURIComponent(s.k)}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: gc })
-        });
+        }, 120000);
       } catch (e) { last = String(e.message); await sleep(2000); continue; }
       if (r.ok) {
         const j = await r.json();
@@ -104,7 +114,8 @@ const AI = (() => {
       return {
         models: () => geminiModels(key),
         url: (i, m) => `${GBASE}/${m}:generateContent?key=${encodeURIComponent(key)}`, h,
-        body: { systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }] },
+        // «O'ylash» qisqartiriladi: javob ancha tezroq keladi
+        body: { systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }], ...(noThink ? {} : { generationConfig: { thinkingConfig: { thinkingBudget: 512 } } }) },
         get: j => j.candidates[0].content.parts.map(x => x.text || '').join(''),
         tries: 8
       };
@@ -128,10 +139,13 @@ const AI = (() => {
       const m = models[i % models.length];
       try {
         await online();
-        const r = await fetch(rq.url(i, m), { method: 'POST', headers: rq.h, body: JSON.stringify(rq.body) });
+        if (i) notify(`qayta urinish ${i + 1}/${tries}${last ? ': ' + last.slice(0, 60) : ''}`);
+        const r = await tfetch(rq.url(i, m), { method: 'POST', headers: rq.h, body: JSON.stringify(rq.body) }, 150000);
         if (r.ok) { const t = rq.get(await r.json()); if (t && t.trim()) return t; last = "bo'sh javob"; }
         else {
           const msg = r.status + ': ' + (await r.text()).slice(0, 220);
+          // model «o'ylash» sozlamasini qabul qilmasa — sozlamasiz qayta yuboramiz
+          if (r.status === 400 && rq.body.generationConfig && /thinking/i.test(msg)) { noThink = true; delete rq.body.generationConfig; i--; continue; }
           // 404 — bu model yopilgan: ro'yxatdan chiqarib, keyingisiga o'tamiz (asl xatoni yashirmaymiz)
           if (r.status === 404 && m) {
             models.splice(models.indexOf(m), 1);
@@ -146,7 +160,7 @@ const AI = (() => {
         }
       } catch (e) {
         if (/Kalit xatosi/.test(e.message)) throw e;
-        last = last || String(e.message);
+        last = String(e.message) || last;
       }
       await sleep(rq.tries ? 2000 : 3000 * (i + 1));
     }
@@ -157,10 +171,11 @@ const AI = (() => {
     for (let i = 0; i < 6; i++) {
       try {
         await online();
-        const r = await fetch('https://text.pollinations.ai/', {
+        if (i) notify(`qayta urinish ${i + 1}/6`);
+        const r = await tfetch('https://text.pollinations.ai/', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ model: 'openai', messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }] })
-        });
+        }, 120000);
         if (r.ok) {
           const t = (await r.text()).trim();
           // Xizmat ba'zan 200 bilan xato JSON qaytaradi — uni matn deb olmaymiz
@@ -183,5 +198,5 @@ const AI = (() => {
 
   const canImage = () => { const s = getKey(); return s.p === 'gemini' && !!s.k; };
 
-  return { ask, image, canImage, getKey, saveKey, delKey };
+  return { ask, image, canImage, getKey, saveKey, delKey, onWait };
 })();
