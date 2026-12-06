@@ -1,133 +1,157 @@
 <!DOCTYPE html>
 <html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bitiruv — Diplom ishi yordamchisi (tekin)</title>
+<title>Bitiruv — Diplom ishi yordamchisi</title>
 <style>
-:root{--f:#0e7c86;--d:#12355b;--g:#c9a227;--c:#fbf5e6;--r:#b3352b}
-*{box-sizing:border-box}
-body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--d);background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cpath d='M40 6l8 14 16-4-4 16 14 8-14 8 4 16-16-4-8 14-8-14-16 4 4-16-14-8 14-8-4-16 16 4z' fill='none' stroke='%230e7c86' stroke-opacity='.16' stroke-width='1.5'/%3E%3Ccircle cx='40' cy='40' r='6' fill='%23c9a227' fill-opacity='.2'/%3E%3C/svg%3E")}
-header{background:var(--d);color:#fff;text-align:center;padding:26px 14px 22px;border-bottom:6px solid var(--g);position:relative}
-header:after{content:"";position:absolute;left:0;right:0;bottom:-16px;height:10px;background:repeating-linear-gradient(90deg,var(--f) 0 14px,var(--g) 14px 20px,var(--r) 20px 34px,var(--c) 34px 40px)}
-h1{margin:0;font-size:28px;letter-spacing:.5px}header p{margin:6px 0 0;opacity:.85;font-size:15px}
-.badge{display:inline-block;background:var(--g);color:var(--d);border-radius:20px;padding:3px 12px;font-size:13px;font-weight:bold;margin-top:10px}
-main{max-width:640px;margin:34px auto 60px;padding:0 14px}
-.card{background:#fffdf7;border:2px solid var(--f);border-radius:6px 22px 6px 22px;padding:18px;margin-bottom:18px;box-shadow:5px 5px 0 rgba(14,124,134,.18)}
-h2{margin:0 0 12px;font-size:18px;color:var(--f);display:flex;align-items:center;gap:8px}
-h2:before{content:"✦";color:var(--g)}
-label{display:block;font-size:14px;margin:10px 0 4px;font-weight:bold}
-input,select,textarea{width:100%;padding:11px;border:1.5px solid #c9bfa3;border-radius:10px;font:inherit;background:#fff;color:var(--d)}
+:root{--n:#0b2a4a;--f:#0e8a94;--g:#d4a72c;--c:#fbf6e9;--r:#b3352b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--n);background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cpath d='M40 6l8 14 16-4-4 16 14 8-14 8 4 16-16-4-8 14-8-14-16 4 4-16-14-8 14-8-4-16 16 4z' fill='none' stroke='%230e8a94' stroke-opacity='.14' stroke-width='1.5'/%3E%3Ccircle cx='40' cy='40' r='5' fill='%23d4a72c' fill-opacity='.18'/%3E%3C/svg%3E")}
+.hero{background:var(--n) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M30 4l6 10 12-3-3 12 10 6-10 6 3 12-12-3-6 10-6-10-12 3 3-12-10-6 10-6-3-12 12 3z' fill='none' stroke='%23fff' stroke-opacity='.1' stroke-width='1.2'/%3E%3C/svg%3E");color:#fff;text-align:center;padding:22px 14px 26px;position:relative;border-bottom:5px solid var(--g)}
+.hero:after{content:"";position:absolute;left:0;right:0;bottom:-15px;height:10px;background:repeating-linear-gradient(90deg,var(--f) 0 14px,var(--g) 14px 20px,var(--r) 20px 34px,var(--c) 34px 40px)}
+.hero h1{margin:0;font-size:30px;letter-spacing:1px}.hero p{margin:6px 0 0;font-size:14px;opacity:.85}
+.bdg{display:inline-block;background:var(--g);color:var(--n);border-radius:20px;padding:3px 12px;font-size:12px;font-weight:bold;margin-top:10px}
+#gear{position:absolute;right:12px;top:12px;background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:10px;padding:6px 10px;font-size:18px;cursor:pointer}
+main{max-width:660px;margin:32px auto 70px;padding:0 14px}
+#st{display:flex;justify-content:space-between;margin:0 6px 18px;position:relative}
+#st:before{content:"";position:absolute;left:18px;right:18px;top:16px;height:3px;background:#e0d4b0}
+#st b{position:relative;width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #d8cba5;display:grid;place-items:center;font-size:14px}
+#st b.on{background:var(--f);border-color:var(--f);color:#fff}#st b.ok{background:var(--g);border-color:var(--g);color:var(--n)}
+.cd{background:#fffdf7;border:2px solid var(--f);border-radius:4px 24px 4px 24px;padding:18px;margin-bottom:16px;box-shadow:5px 5px 0 rgba(14,138,148,.16)}
+h2{margin:0 0 10px;font-size:19px;color:var(--f)}h2:before{content:"✦ ";color:var(--g)}
+label{display:block;font-size:14px;margin:12px 0 4px;font-weight:bold}
+input,select,textarea{width:100%;padding:12px;border:1.5px solid #c9bfa3;border-radius:12px;font:inherit;background:#fff;color:var(--n)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--f)}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.opt{display:flex;gap:8px;flex-wrap:wrap}
-.opt button{flex:1;min-width:110px;padding:11px;border:2px solid #c9bfa3;background:#fff;border-radius:10px;font:inherit;cursor:pointer;color:var(--d)}
-.opt button.on{border-color:var(--f);background:#e3f4f4;font-weight:bold}
-.mini{width:100%;aspect-ratio:3/4;background:#fff;border:1px solid #bbb;padding:6px;font-size:9px;text-align:center}
-.go{width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(90deg,var(--f),var(--d));color:#fff;font:bold 18px Georgia,serif;cursor:pointer;border-bottom:4px solid var(--g)}
-.go:disabled{opacity:.6}
-.sm{padding:10px;font-size:15px;border-radius:10px}
-.bar{height:12px;background:#e6dcc0;border-radius:8px;overflow:hidden;margin:10px 0}
-.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--f) 0 10px,var(--g) 10px 20px);transition:width .4s}
-#log{font-size:14px;min-height:20px}
-.note{font-size:13px;background:#fff4d6;border-left:4px solid var(--g);padding:8px 10px;border-radius:4px;margin-top:10px}
-.dl{display:flex;gap:10px;margin-top:12px}.dl button{flex:1}
-#doc{display:none;background:#fff;border:1px solid #bbb;padding:22px;margin-top:14px;max-height:420px;overflow:auto;font:14px 'Times New Roman',serif;text-align:justify;color:#000}
+.rw{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ch{display:flex;gap:8px;flex-wrap:wrap}.ch button{flex:1;min-width:100px;padding:11px;border:2px solid #c9bfa3;background:#fff;border-radius:12px;font:inherit;cursor:pointer;color:var(--n)}
+.ch button.on{border-color:var(--f);background:#e0f3f4;font-weight:bold}
+.bt{width:100%;padding:15px;border:0;border-radius:14px;background:linear-gradient(90deg,var(--f),var(--n));color:#fff;font:bold 17px Georgia,serif;cursor:pointer;border-bottom:4px solid var(--g);margin-top:14px}
+.bt.sc{background:#fff;color:var(--n);border:2px solid var(--n);border-bottom-width:2px}.bt:disabled{opacity:.55}
+.nv{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.nt{font-size:13px;background:#fff3d2;border-left:4px solid var(--g);padding:9px 11px;border-radius:5px;margin-top:12px}
+.pi{margin-bottom:8px}.pi.ind{margin-left:22px}.pi small{display:block;color:var(--f);font-weight:bold;margin:8px 0 3px}
+.bar{height:14px;background:#e6dcc0;border-radius:8px;overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--f) 0 10px,var(--g) 10px 20px);transition:width .4s}
+#ck{list-style:none;margin:8px 0;padding:0;font-size:14px;max-height:240px;overflow:auto}#ck li{padding:5px 0;border-bottom:1px dashed #e0d4b0;display:flex;gap:8px}#ck li.do{color:#0a7a3a}#ck li.wk{font-weight:bold;color:var(--f)}
+#bn{display:none;background:#fff3d2;border:2px solid var(--g);border-radius:14px;padding:12px;margin-bottom:16px;font-size:14px}
+#bn .rw{margin-top:8px}#bn button{padding:10px;border-radius:10px;border:2px solid var(--n);background:#fff;font:inherit;cursor:pointer}#bn button.p{background:var(--n);color:#fff}
+#set{display:none}
+#cv{border:1px solid #bbb;background:#fff;padding:14px;font-size:9px;zoom:.62;color:#000;margin-top:8px;max-height:480px;overflow:hidden}
+#doc{display:none;background:#fff;border:1px solid #bbb;padding:20px;margin-top:12px;max-height:460px;overflow:auto;font:14px 'Times New Roman',serif;text-align:justify;color:#000}
+#doc p{margin:0 0 6px;text-indent:1.2cm}
 @media print{body *{visibility:hidden}#doc,#doc *{visibility:visible}#doc{position:absolute;left:0;top:0;max-height:none;border:0;display:block!important}}
 </style></head><body>
-<header><h1>🏛 Bitiruv</h1><p>Diplom ishi yordamchisi — titul, reja, matn, Word fayl</p><span class="badge">100% TEKIN · ro'yxatdan o'tish shart emas</span></header>
+<div class="hero"><button id="gear" onclick="tg()">⚙</button><h1>🏛 Bitiruv</h1><p>Diplom ishi yordamchisi — reja, titul, matn, Word fayl</p><span class="bdg">100% TEKIN · ro'yxatdan o'tish shart emas</span></div>
 <main>
-<div class="card"><h2>Mavzu</h2>
-<label>Diplom ishi mavzusi</label><textarea id="mavzu" rows="2" placeholder="Masalan: Raqamli iqtisodiyot va uning O'zbekistondagi rivoji"></textarea>
+<div class="cd" id="set"><h2>AI kaliti (ixtiyoriy)</h2>
+<div class="rw"><div><label>Xizmat</label><select id="kp"><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option></select></div><div><label>API kalit</label><input id="kk" type="password" autocomplete="off" placeholder="sk-... / AIza..."></div></div>
+<div class="rw"><button class="bt" onclick="ks()">Saqlash</button><button class="bt" style="background:var(--r)" onclick="kd()">O'chirish</button></div>
+<div class="nt" id="kn">Kalit faqat shu brauzerda saqlanadi, serverga yuborilmaydi. Kiritilmasa, tekin AI ishlaydi.</div></div>
+
+<div id="bn"><b>Yarim qolgan ish topildi</b><div id="bm"></div><div class="rw"><button class="p" onclick="rs()">▶ Davom ettirish</button><button onclick="rx()">Yangidan boshlash</button></div></div>
+
+<div id="st"><b>1</b><b>2</b><b>3</b><b>4</b></div>
+
+<section id="s1" class="pg"><div class="cd"><h2>Mavzu</h2>
+<label>Diplom ishi mavzusi</label><textarea id="mavzu" rows="3" placeholder="Masalan: Raqamli iqtisodiyot va uning O'zbekistondagi rivoji"></textarea>
 <label>Fan / yo'nalish</label><input id="fan" placeholder="Masalan: Menejment">
-<label>Betlar soni: <span id="bn">60</span> bet</label><input type="range" id="bet" min="40" max="90" step="5" value="60" oninput="bn.textContent=this.value">
-<label>Qo'shimcha ma'lumot (ixtiyoriy)</label><textarea id="extra" rows="2" placeholder="Masalan: amaliy misollar ko'proq bo'lsin, 2020-yildan keyingi manbalar"></textarea></div>
+<label>Betlar soni: <span id="bv">60</span></label><input type="range" id="bet" min="40" max="90" step="5" value="60" oninput="bv.textContent=this.value">
+<label>Til</label><div class="ch" id="lg"><button class="on">O'zbek</button><button>Ўзбек (кирилл)</button><button>Rus</button><button>Eng</button></div>
+<label>Qo'shimcha ma'lumot (ixtiyoriy)</label><textarea id="extra" rows="2" placeholder="Masalan: amaliy misollar ko'proq bo'lsin, 2020-yildan keyingi manbalar"></textarea>
+<div class="nt">Tuzilma: titul, mundarija, kirish, 3 bob (har birida 2 paragraf), xulosa, takliflar, adabiyotlar.</div>
+<button class="bt" onclick="n1()">Keyingi: reja tuzish →</button></div></section>
 
-<div class="card"><h2>Til va tuzilma</h2>
-<div class="opt" id="lang"><button class="on" data-v="o'zbek tilida (lotin)">O'zbek</button><button data-v="ўзбек тилида (кирилл)">Ўзбек (кирилл)</button><button data-v="rus tilida">Rus</button><button data-v="ingliz tilida">Eng</button></div>
-<div class="note">Tuzilma: titul, mundarija, kirish, 3 bob (har birida 2 paragraf), xulosa, takliflar, adabiyotlar.</div></div>
+<section id="s2" class="pg" hidden><div class="cd"><h2>Reja</h2><div id="pst" class="nt" style="margin:0 0 8px"></div><div id="plan"></div>
+<button class="bt sc" onclick="genPlan()">↻ Rejani qayta tuzish</button>
+<div class="nv"><button class="bt sc" onclick="go(1)">← Orqaga</button><button class="bt" id="nx2" onclick="go(3)">Keyingi: titul →</button></div></div></section>
 
-<div class="card"><h2>Titul ma'lumotlari</h2>
+<section id="s3" class="pg" hidden><div class="cd"><h2>Titul varag'i</h2>
 <label>Vazirlik</label><select id="vaz"><option>O'ZBEKISTON RESPUBLIKASI OLIY TA'LIM, FAN VA INNOVATSIYALAR VAZIRLIGI</option><option>O'ZBEKISTON RESPUBLIKASI TA'LIM VA ILM-FAN VAZIRLIGI</option></select>
 <label>Universitet yoki institut</label><input id="uni" placeholder="Masalan: Toshkent kimyo-texnologiya instituti">
-<div class="row"><div><label>Fakultet</label><input id="fak"></div><div><label>Guruh</label><input id="gur"></div></div>
+<div class="rw"><div><label>Fakultet</label><input id="fak"></div><div><label>Guruh</label><input id="gur"></div></div>
 <label>Bajardi (F.I.SH.)</label><input id="baj">
-<label>Ilmiy rahbar</label><input id="rah" placeholder="Masalan: i.f.n., dots. Yusupova M.">
+<label>Ilmiy rahbar</label><input id="rah" placeholder="i.f.n., dots. Yusupova M.">
 <label>Shahar va yil</label><input id="sh" placeholder="Toshkent — 2026">
-<label>Titul dizayni</label>
-<div class="row"><div class="opt" style="display:block"><button class="on" id="d1" onclick="sd(1)" style="width:100%"><div class="mini"><b>1-titul</b><hr>klassik, qora-oq</div></button></div>
-<div class="opt" style="display:block"><button id="d2" onclick="sd(2)" style="width:100%"><div class="mini" style="border:3px double #0e7c86;color:#0e7c86"><b>2-titul</b><hr>ramkali, naqshli</div></button></div></div></div>
+<label>Dizayn</label><div class="ch" id="dz"><button class="on">1-titul (klassik)</button><button>2-titul (naqshli ramka)</button></div>
+<div id="cv"></div>
+<div class="nv"><button class="bt sc" onclick="go(2)">← Orqaga</button><button class="bt" onclick="go(4)">Keyingi: yozish →</button></div></div></section>
 
-<div class="card"><h2>AI kaliti (ixtiyoriy)</h2>
-<div class="row"><div><label>Xizmat</label><select id="kp"><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option></select></div><div><label>API kalit</label><input id="kk" type="password" placeholder="sk-... / AIza... " autocomplete="off"></div></div>
-<div class="row" style="margin-top:10px"><button class="go sm" onclick="ks()">Saqlash</button><button class="go sm" style="background:var(--r)" onclick="kd()">O'chirish</button></div>
-<div class="note" id="kn">Kalit faqat shu qurilma brauzerida saqlanadi, serverga yuborilmaydi. Kiritilmasa, tekin AI ishlatiladi. Umumiy kompyuterda ishlatsangiz, keyin «O'chirish»ni bosing.</div></div>
-
-<button class="go" id="go" onclick="run()">Diplom ishini yaratish — TEKIN</button>
-<div class="card" style="margin-top:18px"><h2>Jarayon</h2><div class="bar"><i id="pb"></i></div><div id="log">Tayyor. Ma'lumotlarni to'ldirib, tugmani bosing.</div>
-<div class="dl" id="dl" style="display:none"><button class="go" onclick="dw()">⬇ Word (.doc)</button><button class="go" onclick="print()">🖨 PDF</button></div>
-<div class="note">📱 Yozish paytida sayt ekranni yoqiq tutadi. Baribir to'xtab qolsa (internet uzilsa, sahifa yopilsa), shu tugmani qayta bosing: yozib bo'lingan bo'limlar saqlanadi, jarayon qolgan joyidan davom etadi. Buning uchun mavzu va sozlamalarni o'zgartirmang.</div>
-<div class="note">⚠ Sun'iy intellekt xato qilishi mumkin: adabiyotlar, raqamlar va havolalarni albatta tekshiring, matnni o'zingiz tahrir qiling. Yaratish 10–25 daqiqa olishi mumkin.</div>
-<div id="doc"></div></div>
+<section id="s4" class="pg" hidden><div class="cd"><h2>Yozish</h2>
+<div class="nt" style="margin:0 0 6px">📱 Yozish paytida ekran yoqiq turadi. Uzilib qolsa, «Davom ettirish»ni bosing: yozilganlari saqlangan.</div>
+<div class="bar"><i id="pb"></i></div><div id="lg2" style="font-size:14px">Tayyor.</div>
+<ul id="ck"></ul>
+<button class="bt" id="gb" onclick="run()">Diplom ishini yozishni boshlash</button>
+<div id="dl" class="rw" style="display:none"><button class="bt" onclick="dw()">⬇ Word (.doc)</button><button class="bt" onclick="print()">🖨 PDF</button></div>
+<div id="stat" class="nt" style="display:none"></div>
+<div id="doc" contenteditable="true"></div>
+<div class="nt">⚠ AI xato qilishi mumkin: adabiyot, raqam va havolalarni tekshiring. Matnni shu yerda tahrirlash mumkin, so'ng yuklang.</div>
+<button class="bt sc" onclick="go(3)">← Orqaga</button></div></section>
 </main>
 <script>
-const $=i=>document.getElementById(i),sl=ms=>new Promise(r=>setTimeout(r,ms));
-let D=1,html='',running=false,WL=null;
-function sd(n){D=n;d1.className=n==1?'on':'';d2.className=n==2?'on':''}
-document.querySelectorAll('#lang button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#lang button').forEach(x=>x.className='');b.className='on';sv()});
-const L=()=>document.querySelector('#lang .on').dataset.v;
-const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-/* Ekran o'chmasligi uchun (Wake Lock) */
-async function wl(){try{if('wakeLock' in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&running)wl()});
-/* Forma qiymatlarini saqlash (sahifa qayta ochilsa tiklanadi) */
+const $=i=>document.getElementById(i),sl=ms=>new Promise(r=>setTimeout(r,ms)),esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const FF=['mavzu','fan','bet','extra','vaz','uni','fak','gur','baj','rah','sh'];
-function sv(){try{const o={};FF.forEach(i=>o[i]=$(i).value);o.lang=L();o.d=D;localStorage.setItem('frm',JSON.stringify(o))}catch(e){}}
-FF.forEach(i=>$(i).addEventListener('input',sv));
-(()=>{try{const o=JSON.parse(localStorage.getItem('frm')||'{}');FF.forEach(i=>{if(o[i]!=null)$(i).value=o[i]});bn.textContent=$('bet').value;if(o.d)sd(o.d);if(o.lang)document.querySelectorAll('#lang button').forEach(b=>b.className=b.dataset.v==o.lang?'on':'')}catch(e){}})();
-/* Yozilgan bo'limlar zaxirasi (davom ettirish uchun) */
-let C={};
-function sig(){return [$('mavzu').value.trim(),$('fan').value.trim(),$('bet').value,$('extra').value.trim(),L()].join('|')}
-function ldC(){try{C=JSON.parse(localStorage.getItem('ck')||'{}')}catch(e){C={}}if(C.s!==sig())C={s:sig(),x:{}}}
-async function cc(k,fn){if(C.x[k])return C.x[k];const v=await fn();C.x[k]=v;try{localStorage.setItem('ck',JSON.stringify(C))}catch(e){}return v}
-/* AI kaliti: faqat brauzer localStorage'da */
+const LGS=[`o'zbek tilida (lotin)`,`ўзбек тилида (кирилл)`,`rus tilida`,`ingliz tilida`];
+let D=0,LG=0,run_=false,WL=null,C={s:'',x:{}},step=1;
+function tg(){const s=$('set');s.style.display=s.style.display=='block'?'none':'block'}
+function pick(id,k){document.querySelectorAll('#'+id+' button').forEach((b,i)=>{b.onclick=()=>{k(i);document.querySelectorAll('#'+id+' button').forEach((x,j)=>x.className=i==j?'on':'');sv();cvu()}})}
+pick('lg',i=>LG=i);pick('dz',i=>D=i);
+function setPick(id,v){document.querySelectorAll('#'+id+' button').forEach((x,j)=>x.className=v==j?'on':'')}
+function go(n){if(n==3||n==4){if(!$('mavzu').value.trim()){alert('Avval mavzuni kiriting');n=1}else if(!rdPlan()){n=2}}
+step=n;document.querySelectorAll('.pg').forEach((s,i)=>s.hidden=i+1!=n);document.querySelectorAll('#st b').forEach((b,i)=>b.className=i+1==n?'on':i+1<n?'ok':'');if(n==3)cvu();scrollTo(0,0);sv()}
+function n1(){if(!$('mavzu').value.trim()){alert('Mavzuni kiriting');return}go(2);const p=rdPlan();if(!p||PM!=$('mavzu').value.trim())genPlan()}
+let PM='';
+function rdPlan(){if(!$('pb0'))return null;const b=[],p=[];for(let i=0;i<3;i++){b.push($('pb'+i).value.trim()||`${i+1}-bob`);p.push([0,1].map(j=>$(`pp${i}_${j}`).value.trim()||`${i+1}.${j+1}-paragraf`))}return{b,p}}
+function renderPlan(pl){let h='';pl.b.forEach((t,i)=>{h+=`<div class="pi"><small>${i+1}-BOB</small><input id="pb${i}" value="${esc(t).replace(/"/g,'&quot;')}" oninput="sv()"></div>`;pl.p[i].forEach((q,j)=>h+=`<div class="pi ind"><small>${i+1}.${j+1}-paragraf</small><input id="pp${i}_${j}" value="${esc(q).replace(/"/g,'&quot;')}" oninput="sv()"></div>`)});$('plan').innerHTML=h}
+async function genPlan(){const m=$('mavzu').value.trim();PM=m;$('pst').textContent='Reja tuzilmoqda...';$('plan').innerHTML='';$('nx2').disabled=true;
+try{const t=await ai(`"${m}" mavzusida diplom ishi uchun reja tuz. Aniq shu formatda, har qatorda bittadan, boshqa hech narsa yozma:\nB1|1-bob nomi\nP1.1|paragraf nomi\nP1.2|paragraf nomi\nB2|...\nP2.1|...\nP2.2|...\nB3|...\nP3.1|...\nP3.2|...`);
+const nm={};t.split('\n').forEach(l=>{const x=l.trim().match(/^([BP]\d(?:\.\d)?)\s*\|\s*(.+)$/);if(x)nm[x[1]]=x[2].replace(/[*#]/g,'').trim()});
+const pl={b:[],p:[]};for(let b=1;b<=3;b++){pl.b.push(nm['B'+b]||`${b}-bob nomi`);pl.p.push([nm[`P${b}.1`]||`${b}.1-paragraf`,nm[`P${b}.2`]||`${b}.2-paragraf`])}
+renderPlan(pl);$('pst').textContent=`Reja tayyor. Xohlasangiz, nomlarni o'zgartiring.`;sv()}catch(e){$('pst').textContent='❌ '+e.message}$('nx2').disabled=false}
+function sv(){try{const o={};FF.forEach(i=>o[i]=$(i).value);o.D=D;o.L=LG;o.pl=rdPlan();o.pm=PM;localStorage.setItem('frm3',JSON.stringify(o))}catch(e){}}
+FF.forEach(i=>$(i).addEventListener('input',()=>{sv();if(step==3)cvu()}));
+function cover(){const v=x=>esc($(x).value)||'______________________';const m=esc($('mavzu').value);const b=D==1?'border:4px double #0e8a94;padding:26px;':'';const c=D==1?'color:#0e8a94;':'';
+return `<div style="text-align:center;${b}${c}font-size:14pt"><p><b>${esc($('vaz').value)}</b></p><p><b>${v('uni').toUpperCase()}</b></p><p>${v('fak')} fakulteti, ${v('gur')} guruh</p>${D==1?'<p style="font-size:30pt">❖ ✦ ❖</p>':'<br>'}<p>«${m}»</p><p>mavzusidagi</p><h1 style="font-size:26pt;letter-spacing:2px">DIPLOM ISHI</h1><br><br><p style="text-align:right">Bajardi: <b>${v('baj')}</b></p><p style="text-align:right">Ilmiy rahbar: <b>${v('rah')}</b></p><br><br><p>${esc($('sh').value)}</p></div>`}
+function cvu(){$('cv').innerHTML=cover()}
+async function wl(){try{if('wakeLock' in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&run_)wl()});
+function sig(){return [$('mavzu').value.trim(),$('fan').value.trim(),$('bet').value,$('extra').value.trim(),LG,JSON.stringify(rdPlan())].join('|')}
+function ldC(){try{C=JSON.parse(localStorage.getItem('ck3')||'{}')}catch(e){C={}}if(C.s!==sig())C={s:sig(),x:{}}}
+async function cc(k,fn){if(C.x[k])return C.x[k];const v=await fn();C.x[k]=v;try{localStorage.setItem('ck3',JSON.stringify(C))}catch(e){}return v}
 function K(){try{return JSON.parse(localStorage.getItem('aik')||'{}')}catch(e){return{}}}
-function ks(){const k=$('kk').value.trim();if(!k){alert('Kalitni kiriting');return}try{localStorage.setItem('aik',JSON.stringify({p:$('kp').value,k}));$('kk').value='';$('kn').textContent='✅ Kalit saqlandi ('+$('kp').value+'). Endi shu kalit ishlatiladi.'}catch(e){alert('Brauzer saqlashga ruxsat bermadi')}}
-function kd(){try{localStorage.removeItem('aik')}catch(e){}$('kk').value='';$('kn').textContent='Kalit o\'chirildi. Tekin AI ishlatiladi.'}
-(()=>{const s=K();if(s.k){$('kp').value=s.p;$('kn').textContent='✅ Saqlangan kalit bor ('+s.p+'). Endi shu kalit ishlatiladi.'}})();
+function ks(){const k=$('kk').value.trim();if(!k){alert('Kalitni kiriting');return}try{localStorage.setItem('aik',JSON.stringify({p:$('kp').value,k}));$('kk').value='';$('kn').textContent='✅ Kalit saqlandi ('+$('kp').value+').'}catch(e){alert('Brauzer saqlashga ruxsat bermadi')}}
+function kd(){try{localStorage.removeItem('aik')}catch(e){}$('kk').value='';$('kn').textContent=`Kalit o'chirildi. Tekin AI ishlatiladi.`}
+(()=>{const s=K();if(s.k){$('kp').value=s.p;$('kn').textContent='✅ Saqlangan kalit bor ('+s.p+').'}})();
 async function viaKey(sys,p,s){let u,h={'Content-Type':'application/json'},b,g;
 if(s.p=='openai'){u='https://api.openai.com/v1/chat/completions';h.Authorization='Bearer '+s.k;b={model:'gpt-4o-mini',messages:[{role:'system',content:sys},{role:'user',content:p}]};g=j=>j.choices[0].message.content}
 else if(s.p=='gemini'){u='https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+encodeURIComponent(s.k);b={systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:p}]}]};g=j=>j.candidates[0].content.parts.map(x=>x.text||'').join('')}
 else{u='https://api.anthropic.com/v1/messages';h['x-api-key']=s.k;h['anthropic-version']='2023-06-01';h['anthropic-dangerous-direct-browser-access']='true';b={model:'claude-haiku-5-5',max_tokens:4000,system:sys,messages:[{role:'user',content:p}]};g=j=>j.content.map(x=>x.text||'').join('')}
-for(let i=0;i<3;i++){try{const r=await fetch(u,{method:'POST',headers:h,body:JSON.stringify(b)});if(r.status==401||r.status==403||r.status==400)throw new Error('Kalit xatosi ('+r.status+'): kalit yoki xizmat noto\'g\'ri, yoki hisobda mablag\' yo\'q.');if(r.ok)return g(await r.json());}catch(e){if(/Kalit xatosi/.test(e.message))throw e}await sl(3000*(i+1))}throw new Error('AI xizmati javob bermadi. Tugmani qayta bosing, qolgan joyidan davom etadi.')}
-async function ai(p){const sys='Sen tajribali akademik yozuvchisan. Faqat so\'ralgan matnni yoz: sarlavha, markdown belgilari (#, *, **), kirish so\'zlari va izohlarsiz. Matn ilmiy uslubda, '+L()+' bo\'lsin.';const s=K();if(s.k)return viaKey(sys,p,s);
-for(let i=0;i<5;i++){try{const r=await fetch('https://text.pollinations.ai/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:[{role:'system',content:sys},{role:'user',content:p}]})});if(r.ok){const t=await r.text();if(t.length>40)return t}}catch(e){}await sl(2500*(i+1))}throw new Error('Tekin AI javob bermadi. Tugmani qayta bosing, qolgan joyidan davom etadi.')}
+for(let i=0;i<4;i++){try{await onl();const r=await fetch(u,{method:'POST',headers:h,body:JSON.stringify(b)});if(r.status==401||r.status==403||r.status==400)throw new Error(`Kalit xatosi (${r.status}): kalit yoki xizmat noto'g'ri, yoki hisobda mablag' yo'q.`);if(r.ok)return g(await r.json())}catch(e){if(/Kalit xatosi/.test(e.message))throw e}await sl(3000*(i+1))}throw new Error(`AI xizmati javob bermadi. «Davom ettirish»ni bosing.`)}
+function onl(){return navigator.onLine?0:new Promise(r=>{addEventListener('online',r,{once:true});setTimeout(r,60000)})}
+async function ai(p){const sys=`Sen tajribali akademik yozuvchisan. Faqat so'ralgan matnni yoz: sarlavha, markdown belgilari (#, *, **), kirish so'zlari va izohlarsiz. Matn ilmiy uslubda, ${LGS[LG]} bo'lsin.`;const s=K();if(s.k)return viaKey(sys,p,s);
+for(let i=0;i<6;i++){try{await onl();const r=await fetch('https://text.pollinations.ai/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:[{role:'system',content:sys},{role:'user',content:p}]})});if(r.ok){const t=await r.text();if(t.length>40)return t}}catch(e){}await sl(2500*(i+1))}throw new Error(`Tekin AI javob bermadi. «Davom ettirish»ni bosing.`)}
 const clean=t=>t.replace(/[#*_`]/g,'').trim().split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('');
-const log=m=>$('log').textContent=m,pr=v=>$('pb').style.width=v+'%';
-async function sec(title,W,ctx){let out='',parts=Math.max(1,Math.ceil(W/600)),prev='';for(let k=1;k<=parts;k++){const t=await ai(`Diplom ishi mavzusi: "${ctx.m}". Fan: ${ctx.f}. Bo'lim: "${title}". Taxminan ${Math.round(W/parts)} so'z yoz (${k}/${parts}-qism).${prev?' Oldingi qism oxiri: "'+prev+'". Takrorlamasdan davom ettir.':''} ${ctx.e}`);out+=clean(t);prev=t.slice(-250).replace(/\n/g,' ')}return out}
-async function run(){const m=$('mavzu').value.trim(),f=$('fan').value.trim();if(!m){alert('Mavzuni kiriting');return}
-sv();ldC();const resumed=Object.keys(C.x).length;
-$('go').disabled=true;$('dl').style.display='none';$('doc').style.display='none';running=true;wl();
-const ctx={m,f:f||'umumiy',e:$('extra').value.trim()};const P=+$('bet').value,tw=P*280;
-try{log(resumed?'Oldingi jarayondan davom etilmoqda...':'Reja tuzilmoqda...');pr(3);
-let pl=await cc('plan',()=>ai(`"${m}" mavzusida diplom ishi uchun reja tuz. Aniq shu formatda, har qatorda bittadan, boshqa hech narsa yozma:\nB1|1-bob nomi\nP1.1|paragraf nomi\nP1.2|paragraf nomi\nB2|...\nP2.1|...\nP2.2|...\nB3|...\nP3.1|...\nP3.2|...`));
-const names={};pl.split('\n').forEach(l=>{const x=l.trim().match(/^([BP]\d(?:\.\d)?)\s*\|\s*(.+)$/);if(x)names[x[1]]=x[2].replace(/[*#]/g,'')});
-const secs=[];for(let b=1;b<=3;b++){secs.push({t:`${b}-BOB. ${(names['B'+b]||'Mavzuning nazariy asoslari').toUpperCase()}`,h:1});for(let p=1;p<=2;p++)secs.push({t:`${b}.${p}. ${names['P'+b+'.'+p]||'Paragraf '+b+'.'+p}`,W:tw*.72/6})}
-const all=[{t:'KIRISH',h:2,W:tw*.12},...secs,{t:'XULOSA',h:2,W:tw*.05},{t:'TAKLIF VA TAVSIYALAR',h:2,W:tw*.03}];
-let body='',toc='',n=0,tot=all.filter(a=>a.W).length+1;
-for(const a of all){if(a.h==1){body+=`<h2 style="page-break-before:always;text-align:center">${esc(a.t)}</h2>`;toc+=`<p><b>${esc(a.t)}</b></p>`;continue}
-log(`Yozilmoqda: ${a.t} (${++n}/${tot})`);pr(5+n/tot*85);
-if(a.h==2){body+=`<h2 style="page-break-before:always;text-align:center">${a.t}</h2>`;toc+=`<p><b>${a.t}</b></p>`}else{body+=`<h3>${esc(a.t)}</h3>`;toc+=`<p style="margin-left:24px">${esc(a.t)}</p>`}
-body+=await cc(a.t,()=>sec(a.t,a.W,ctx))}
-log('Adabiyotlar tuzilmoqda...');pr(94);
-const ad=await cc('ad',()=>ai(`"${m}" mavzusi bo'yicha 25 ta adabiyot ro'yxati tuz: avval O'zbekiston qonunlari va Prezident farmonlari, keyin darsliklar, so'ng ilmiy maqolalar. Faqat haqiqatan mavjud, tanilgan manbalarni yoz. Har qator raqamsiz, alohida.`));
-const lst=ad.replace(/[#*]/g,'').split('\n').map(x=>x.trim().replace(/^\d+[\.\)]\s*/,'')).filter(Boolean).map((x,i)=>`<p>${i+1}. ${esc(x)}</p>`).join('');
-toc+='<p><b>FOYDALANILGAN ADABIYOTLAR</b></p>';
-body+='<h2 style="page-break-before:always;text-align:center">FOYDALANILGAN ADABIYOTLAR</h2>'+lst;
-html=cover()+`<h2 style="page-break-before:always;text-align:center">MUNDARIJA</h2>`+toc+body;
-$('doc').innerHTML=html;$('doc').style.display='block';$('dl').style.display='flex';pr(100);log('✅ Tayyor! Yuklab oling, so\'ng matnni tekshirib chiqing.')}
-catch(e){log('❌ '+e.message)}
-running=false;try{WL&&WL.release()}catch(e){}WL=null;$('go').disabled=false}
-function cover(){const v=x=>esc($(x).value)||'______________________';const m=esc($('mavzu').value);
-const b=D==2?'border:4px double #0e7c86;padding:30px;':'';const c=D==2?'color:#0e7c86;':'';
-return `<div style="text-align:center;${b}${c}font-size:14pt"><p><b>${esc($('vaz').value)}</b></p><p><b>${v('uni').toUpperCase()}</b></p><p>${v('fak')} fakulteti, ${v('gur')} guruh</p>${D==2?'<p style="font-size:30pt">❖ ✦ ❖</p>':'<br>'}<p style="font-size:14pt">«${m}»</p><p>mavzusidagi</p><h1 style="font-size:26pt;letter-spacing:2px">DIPLOM ISHI</h1><br><br><p style="text-align:right">Bajardi: <b>${v('baj')}</b></p><p style="text-align:right">Ilmiy rahbar: <b>${v('rah')}</b></p><br><br><br><p>${esc($('sh').value)}</p></div>`}
-function dw(){const h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>@page{size:A4;margin:2cm 1.5cm 2cm 3cm}body{font-family:"Times New Roman";font-size:14pt;line-height:150%}p{text-align:justify;text-indent:1.25cm;margin:0}</style></head><body>'+html+'</body></html>';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',h],{type:'application/msword'}));a.download='diplom_ishi.doc';a.click()}
+const lg2=m=>$('lg2').textContent=m,pr=v=>$('pb').style.width=v+'%';
+function items(pl,tw){const a=[{k:'kirish',t:'KIRISH',W:tw*.12,h:2}];pl.b.forEach((bt,b)=>{a.push({k:'b'+b,t:`${b+1}-BOB. ${bt.toUpperCase()}`,h:1});pl.p[b].forEach((pt,p)=>a.push({k:`p${b}${p}`,t:`${b+1}.${p+1}. ${pt}`,W:tw*.72/6}))});a.push({k:'xul',t:'XULOSA',W:tw*.05,h:2},{k:'tak',t:'TAKLIF VA TAVSIYALAR',W:tw*.03,h:2},{k:'ad',t:'FOYDALANILGAN ADABIYOTLAR',h:3});return a}
+async function run(){const pl=rdPlan();if(!pl){go(2);return}sv();ldC();const m=$('mavzu').value.trim(),f=$('fan').value.trim()||'umumiy',e=$('extra').value.trim(),tw=(+$('bet').value)*280;
+const A=items(pl,tw),G=A.filter(a=>a.W);let tot=0;G.forEach(a=>tot+=Math.max(1,Math.ceil(a.W/500)));tot+=1;let dn=0;
+$('ck').innerHTML=A.filter(a=>a.h!=1).map(a=>`<li id="c_${a.k}"><span>○</span>${esc(a.t)}</li>`).join('');
+$('gb').disabled=true;$('dl').style.display='none';$('doc').style.display='none';$('stat').style.display='none';run_=true;wl();
+const mk=(k,c,s)=>{const li=$('c_'+k);if(li){li.className=c;li.firstChild.textContent=s}};
+const H={};
+async function job(){dn=0;for(const a of A){if(a.h==1)continue;if(a.k=='ad'){mk('ad','wk','⏳');lg2('Adabiyotlar tuzilmoqda...');
+const t=await cc('ad',()=>ai(`"${m}" mavzusi bo'yicha 25 ta adabiyot ro'yxati tuz: avval O'zbekiston qonunlari va Prezident farmonlari, keyin darsliklar, so'ng ilmiy maqolalar. Faqat haqiqatan mavjud, tanilgan manbalarni yoz. Har qator raqamsiz, alohida.`));
+H.ad=t.replace(/[#*]/g,'').split('\n').map(x=>x.trim().replace(/^\d+[\.\)]\s*/,'')).filter(Boolean).map((x,i)=>`<p>${i+1}. ${esc(x)}</p>`).join('');mk('ad','do','✓');pr(100);continue}
+const parts=Math.max(1,Math.ceil(a.W/500));let txt='',prev='';mk(a.k,'wk','⏳');lg2(`Yozilmoqda: ${a.t}`);
+for(let k=1;k<=parts;k++){const t=await cc(a.k+'#'+k,()=>ai(`Diplom ishi mavzusi: "${m}". Fan: ${f}. Bo'lim: "${a.t}". Taxminan ${Math.round(a.W/parts)} so'z yoz (${k}/${parts}-qism).${prev?` Oldingi qism oxiri: "${prev}". Takrorlamasdan davom ettir.`:''} ${e}`));txt+=clean(t);prev=t.slice(-250).replace(/\n/g,' ');dn++;pr(Math.min(98,dn/tot*100))}
+H[a.k]=txt;mk(a.k,'do','✓')}}
+try{for(let at=0;at<4;at++){try{await job();break}catch(er){if(at==3)throw er;lg2('Uzilish. Qayta urinilmoqda...');await sl(6000)}}
+let body='',toc='';A.forEach(a=>{if(a.h==1){body+=`<h2 style="page-break-before:always;text-align:center">${esc(a.t)}</h2>`;toc+=`<p><b>${esc(a.t)}</b></p>`}else if(a.h==2||a.h==3){body+=`<h2 style="page-break-before:always;text-align:center">${esc(a.t)}</h2>`+H[a.k];toc+=`<p><b>${esc(a.t)}</b></p>`}else{body+=`<h3>${esc(a.t)}</h3>`+H[a.k];toc+=`<p style="margin-left:24px">${esc(a.t)}</p>`}});
+$('doc').innerHTML=cover()+`<h2 style="page-break-before:always;text-align:center">MUNDARIJA</h2>`+toc+body;
+const w=$('doc').innerText.split(/\s+/).length;$('stat').textContent=`📄 Taxminan ${w} so'z ≈ ${Math.round(w/280)} bet.`;$('stat').style.display='block';
+$('doc').style.display='block';$('dl').style.display='grid';pr(100);lg2(`✅ Tayyor! Matnni tekshiring, kerak bo'lsa shu yerda tahrirlang, so'ng yuklab oling.`);C.done=1;try{localStorage.setItem('ck3',JSON.stringify(C))}catch(e){}$('gb').textContent='Qayta yozish'}
+catch(er){lg2('❌ '+er.message);$('gb').textContent='▶ Davom ettirish'}
+run_=false;try{WL&&WL.release()}catch(er){}WL=null;$('gb').disabled=false}
+function dw(){const h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>@page{size:A4;margin:2cm 1.5cm 2cm 3cm}body{font-family:"Times New Roman";font-size:14pt;line-height:150%}p{text-align:justify;text-indent:1.25cm;margin:0}</style></head><body>'+$('doc').innerHTML+'</body></html>';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿',h],{type:'application/msword'}));a.download='diplom_ishi.doc';a.click()}
+function rs(){$('bn').style.display='none';go(4);run()}
+function rx(){try{localStorage.removeItem('ck3')}catch(e){}C={s:'',x:{}};$('bn').style.display='none'}
+(()=>{try{const o=JSON.parse(localStorage.getItem('frm3')||'{}');FF.forEach(i=>{if(o[i]!=null)$(i).value=o[i]});bv.textContent=$('bet').value;D=o.D||0;LG=o.L||0;setPick('dz',D);setPick('lg',LG);PM=o.pm||'';if(o.pl)renderPlan(o.pl);
+const c=JSON.parse(localStorage.getItem('ck3')||'{}');const n=Object.keys(c.x||{}).length;if(n&&!c.done&&o.pl&&c.s===sig()){$('bm').textContent=`«${$('mavzu').value.trim()}» — ${n} qism yozilgan.`;$('bn').style.display='block'}}catch(e){}go(1)})();
 </script></body></html>
