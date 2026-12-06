@@ -137,7 +137,15 @@
   }
 
   /* ---------- Yozish ---------- */
-  const status = m => $('lg2').textContent = m;
+  /* Holat qatori: yozish paytida necha soniya kutilayotgani va qayta urinishlar ko'rinib turadi */
+  let stBase = '', stT0 = 0, stNote = '';
+  function paint() {
+    const sec = Math.round((Date.now() - stT0) / 1000);
+    $('lg2').textContent = stBase + (running && sec >= 3 ? ` · ${sec} s` : '') + (running && stNote ? ` (${stNote})` : '');
+  }
+  const status = m => { stBase = m; stT0 = Date.now(); stNote = ''; paint(); };
+  setInterval(() => { if (running) paint(); }, 1000);
+  AI.onWait(n => { stNote = n; paint(); });
   const progress = v => { $('pb').style.width = v + '%'; $('pb').parentElement.setAttribute('aria-valuenow', Math.round(v)); };
 
   function REQ() {
