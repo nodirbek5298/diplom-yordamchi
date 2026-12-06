@@ -35,11 +35,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--f)}
 #bn .rw{margin-top:8px}#bn button{padding:10px;border-radius:10px;border:2px solid var(--n);background:#fff;font:inherit;cursor:pointer}#bn button.p{background:var(--n);color:#fff}
 #set{display:none}
 #cv{border:1px solid #bbb;background:#fff;padding:14px;font-size:9px;zoom:.62;color:#000;margin-top:8px;max-height:480px;overflow:hidden}
-#doc{display:none;background:#fff;border:1px solid #bbb;padding:20px;margin-top:12px;max-height:460px;overflow:auto;font:14px 'Times New Roman',serif;text-align:justify;color:#000}
+#doc{display:none;background:#fff;border:1px solid #bbb;padding:20px;margin-top:12px;max-height:460px;overflow:auto;font:14pt 'Times New Roman',serif;text-align:justify;color:#000}
 #doc p{margin:0 0 6px;text-indent:1.2cm}
-@media print{body *{visibility:hidden}#doc,#doc *{visibility:visible}#doc{position:absolute;left:0;top:0;max-height:none;border:0;display:block!important}}
+#doc table{max-width:100%}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body *{visibility:hidden}#doc,#doc *{visibility:visible}#doc{position:absolute;left:0;top:0;max-height:none;border:0;display:block!important}}
 </style></head><body>
-<div class="hero"><button id="gear" onclick="tg()">⚙</button><h1>🏛 Bitiruv</h1><p>Diplom ishi yordamchisi — reja, titul, matn, Word fayl</p><span class="bdg">100% TEKIN · ro'yxatdan o'tish shart emas</span></div>
+<div class="hero"><button id="gear" onclick="tg()">⚙</button><h1>🏛 Bitiruv</h1><p>Diplom ishi yordamchisi — reja, titul, matn, jadval, diagramma</p><span class="bdg">100% TEKIN · ro'yxatdan o'tish shart emas</span></div>
 <main>
 <div class="cd" id="set"><h2>AI kaliti (ixtiyoriy)</h2>
 <div class="rw"><div><label>Xizmat</label><select id="kp"><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option></select></div><div><label>API kalit</label><input id="kk" type="password" autocomplete="off" placeholder="sk-... / AIza..."></div></div>
@@ -55,8 +56,16 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--f)}
 <label>Fan / yo'nalish</label><input id="fan" placeholder="Masalan: Menejment">
 <label>Betlar soni: <span id="bv">60</span></label><input type="range" id="bet" min="40" max="90" step="5" value="60" oninput="bv.textContent=this.value">
 <label>Til</label><div class="ch" id="lg"><button class="on">O'zbek</button><button>Ўзбек (кирилл)</button><button>Rus</button><button>Eng</button></div>
-<label>Qo'shimcha ma'lumot (ixtiyoriy)</label><textarea id="extra" rows="2" placeholder="Masalan: amaliy misollar ko'proq bo'lsin, 2020-yildan keyingi manbalar"></textarea>
-<div class="nt">Tuzilma: titul, mundarija, kirish, 3 bob (har birida 2 paragraf), xulosa, takliflar, adabiyotlar.</div>
+<label>Qo'shimcha ma'lumot va talablar <small style="font-weight:normal">(AI albatta inobatga oladi)</small></label><textarea id="extra" rows="5" placeholder="Bu yerga yozing: o'z ma'lumotlaringiz (korxona nomi, raqamlar, natijalar), nimani ko'proq yoritish, qaysi yillar, qaysi mamlakat tajribasi va hokazo. AI shularni matnga kiritadi."></textarea></div>
+
+<div class="cd"><h2>Diplom ishi qoidalari</h2>
+<div class="rw"><div><label>Jadvallar soni</label><select id="nt"><option value="0">Yo'q</option><option value="2">2 ta</option><option value="4" selected>4 ta</option><option value="6">6 ta</option></select></div>
+<div><label>Diagrammalar soni</label><select id="nc"><option value="0">Yo'q</option><option value="2" selected>2 ta</option><option value="4">4 ta</option><option value="6">6 ta</option></select></div></div>
+<div class="rw"><div><label>Kirish tuzilmasi</label><select id="ri"><option value="1">Standart: dolzarblik, maqsad, vazifa, obyekt, predmet, metod</option><option value="0">Oddiy</option></select></div>
+<div><label>Manba havolalari [1]</label><select id="rr"><option value="1">Ha, matnda [1], [5]...</option><option value="0">Yo'q</option></select></div></div>
+<div class="rw"><div><label>Shrift o'lchami</label><select id="fs"><option value="14">14 (Times New Roman)</option><option value="12">12</option></select></div>
+<div><label>Qator oralig'i</label><select id="lh"><option value="1.5">1.5</option><option value="1">1.0</option><option value="2">2.0</option></select></div></div>
+<div class="nt">Jadval va diagramma ma'lumotlarini AI o'zi o'ylab topadi. Ularni albatta haqiqiy statistika bilan almashtiring. Jadvallar asosiy amaliy boblarga joylashadi.</div>
 <button class="bt" onclick="n1()">Keyingi: reja tuzish →</button></div></section>
 
 <section id="s2" class="pg" hidden><div class="cd"><h2>Reja</h2><div id="pst" class="nt" style="margin:0 0 8px"></div><div id="plan"></div>
@@ -82,14 +91,17 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--f)}
 <div id="dl" class="rw" style="display:none"><button class="bt" onclick="dw()">⬇ Word (.doc)</button><button class="bt" onclick="print()">🖨 PDF</button></div>
 <div id="stat" class="nt" style="display:none"></div>
 <div id="doc" contenteditable="true"></div>
-<div class="nt">⚠ AI xato qilishi mumkin: adabiyot, raqam va havolalarni tekshiring. Matnni shu yerda tahrirlash mumkin, so'ng yuklang.</div>
+<div class="nt">⚠ AI xato qilishi mumkin: adabiyot, raqam, jadval va diagramma ma'lumotlarini tekshirib, haqiqiylariga almashtiring. Matnni shu yerda tahrirlash mumkin, so'ng yuklang.</div>
 <button class="bt sc" onclick="go(3)">← Orqaga</button></div></section>
 </main>
 <script>
 const $=i=>document.getElementById(i),sl=ms=>new Promise(r=>setTimeout(r,ms)),esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const FF=['mavzu','fan','bet','extra','vaz','uni','fak','gur','baj','rah','sh'];
+const FF=['mavzu','fan','bet','extra','vaz','uni','fak','gur','baj','rah','sh','nt','nc','ri','rr','fs','lh'];
 const LGS=[`o'zbek tilida (lotin)`,`ўзбек тилида (кирилл)`,`rus tilida`,`ingliz tilida`];
-let D=0,LG=0,run_=false,WL=null,C={s:'',x:{}},step=1;
+const WT=[(n,t)=>`${n}-jadval. ${t}`,(n,t)=>`${n}-жадвал. ${t}`,(n,t)=>`Таблица ${n}. ${t}`,(n,t)=>`Table ${n}. ${t}`];
+const WC=[(n,t)=>`${n}-diagramma. ${t}`,(n,t)=>`${n}-диаграмма. ${t}`,(n,t)=>`Диаграмма ${n}. ${t}`,(n,t)=>`Figure ${n}. ${t}`];
+const SRC=[`Manba: muallif ishlanmasi`,`Манба: муаллиф ишланмаси`,`Источник: разработка автора`,`Source: author's own work`];
+let D=0,LG=0,run_=false,WL=null,C={s:'',x:{}},step=1,XTRA='',PM='';
 function tg(){const s=$('set');s.style.display=s.style.display=='block'?'none':'block'}
 function pick(id,k){document.querySelectorAll('#'+id+' button').forEach((b,i)=>{b.onclick=()=>{k(i);document.querySelectorAll('#'+id+' button').forEach((x,j)=>x.className=i==j?'on':'');sv();cvu()}})}
 pick('lg',i=>LG=i);pick('dz',i=>D=i);
@@ -97,11 +109,10 @@ function setPick(id,v){document.querySelectorAll('#'+id+' button').forEach((x,j)
 function go(n){if(n==3||n==4){if(!$('mavzu').value.trim()){alert('Avval mavzuni kiriting');n=1}else if(!rdPlan()){n=2}}
 step=n;document.querySelectorAll('.pg').forEach((s,i)=>s.hidden=i+1!=n);document.querySelectorAll('#st b').forEach((b,i)=>b.className=i+1==n?'on':i+1<n?'ok':'');if(n==3)cvu();scrollTo(0,0);sv()}
 function n1(){if(!$('mavzu').value.trim()){alert('Mavzuni kiriting');return}go(2);const p=rdPlan();if(!p||PM!=$('mavzu').value.trim())genPlan()}
-let PM='';
 function rdPlan(){if(!$('pb0'))return null;const b=[],p=[];for(let i=0;i<3;i++){b.push($('pb'+i).value.trim()||`${i+1}-bob`);p.push([0,1].map(j=>$(`pp${i}_${j}`).value.trim()||`${i+1}.${j+1}-paragraf`))}return{b,p}}
 function renderPlan(pl){let h='';pl.b.forEach((t,i)=>{h+=`<div class="pi"><small>${i+1}-BOB</small><input id="pb${i}" value="${esc(t).replace(/"/g,'&quot;')}" oninput="sv()"></div>`;pl.p[i].forEach((q,j)=>h+=`<div class="pi ind"><small>${i+1}.${j+1}-paragraf</small><input id="pp${i}_${j}" value="${esc(q).replace(/"/g,'&quot;')}" oninput="sv()"></div>`)});$('plan').innerHTML=h}
-async function genPlan(){const m=$('mavzu').value.trim();PM=m;$('pst').textContent='Reja tuzilmoqda...';$('plan').innerHTML='';$('nx2').disabled=true;
-try{const t=await ai(`"${m}" mavzusida diplom ishi uchun reja tuz. Aniq shu formatda, har qatorda bittadan, boshqa hech narsa yozma:\nB1|1-bob nomi\nP1.1|paragraf nomi\nP1.2|paragraf nomi\nB2|...\nP2.1|...\nP2.2|...\nB3|...\nP3.1|...\nP3.2|...`);
+async function genPlan(){const m=$('mavzu').value.trim();PM=m;XTRA=$('extra').value.trim();$('pst').textContent='Reja tuzilmoqda...';$('plan').innerHTML='';$('nx2').disabled=true;
+try{const t=await ai(`${XTRA?`Foydalanuvchi talablari (rejada albatta hisobga ol): ${XTRA}\n\n`:''}"${m}" mavzusida diplom ishi uchun reja tuz. Aniq shu formatda, har qatorda bittadan, boshqa hech narsa yozma:\nB1|1-bob nomi\nP1.1|paragraf nomi\nP1.2|paragraf nomi\nB2|...\nP2.1|...\nP2.2|...\nB3|...\nP3.1|...\nP3.2|...`);
 const nm={};t.split('\n').forEach(l=>{const x=l.trim().match(/^([BP]\d(?:\.\d)?)\s*\|\s*(.+)$/);if(x)nm[x[1]]=x[2].replace(/[*#]/g,'').trim()});
 const pl={b:[],p:[]};for(let b=1;b<=3;b++){pl.b.push(nm['B'+b]||`${b}-bob nomi`);pl.p.push([nm[`P${b}.1`]||`${b}.1-paragraf`,nm[`P${b}.2`]||`${b}.2-paragraf`])}
 renderPlan(pl);$('pst').textContent=`Reja tayyor. Xohlasangiz, nomlarni o'zgartiring.`;sv()}catch(e){$('pst').textContent='❌ '+e.message}$('nx2').disabled=false}
@@ -112,7 +123,7 @@ return `<div style="text-align:center;${b}${c}font-size:14pt"><p><b>${esc($('vaz
 function cvu(){$('cv').innerHTML=cover()}
 async function wl(){try{if('wakeLock' in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&run_)wl()});
-function sig(){return [$('mavzu').value.trim(),$('fan').value.trim(),$('bet').value,$('extra').value.trim(),LG,JSON.stringify(rdPlan())].join('|')}
+function sig(){return [$('mavzu').value.trim(),$('fan').value.trim(),$('bet').value,$('extra').value.trim(),LG,$('nt').value,$('nc').value,$('ri').value,$('rr').value,JSON.stringify(rdPlan())].join('|')}
 function ldC(){try{C=JSON.parse(localStorage.getItem('ck3')||'{}')}catch(e){C={}}if(C.s!==sig())C={s:sig(),x:{}}}
 async function cc(k,fn){if(C.x[k])return C.x[k];const v=await fn();C.x[k]=v;try{localStorage.setItem('ck3',JSON.stringify(C))}catch(e){}return v}
 function K(){try{return JSON.parse(localStorage.getItem('aik')||'{}')}catch(e){return{}}}
@@ -125,31 +136,46 @@ else if(s.p=='gemini'){u=m=>'https://generativelanguage.googleapis.com/v1beta/mo
 else{u='https://api.anthropic.com/v1/messages';h['x-api-key']=s.k;h['anthropic-version']='2023-06-01';h['anthropic-dangerous-direct-browser-access']='true';b={model:'claude-haiku-5-5',max_tokens:4000,system:sys,messages:[{role:'user',content:p}]};g=j=>j.content.map(x=>x.text||'').join('')}
 const GM=['gemini-2.5-flash','gemini-2.0-flash','gemini-flash-latest','gemini-2.5-flash-lite'],fn=typeof u=='function';let last='';for(let i=0;i<(fn?8:4);i++){try{await onl();const r=await fetch(fn?u(GM[i%GM.length]):u,{method:'POST',headers:h,body:JSON.stringify(b)});if(r.ok)return g(await r.json());last=r.status+': '+(await r.text()).slice(0,220);if(r.status!=429&&r.status!=404&&r.status<500)throw new Error(`Kalit xatosi (${last})`)}catch(e){if(/Kalit xatosi/.test(e.message))throw e;last=last||String(e.message)}await sl(fn?2000:3000*(i+1))}throw new Error(`${s.p} javob bermadi (${last}). Kalitni o'chirib (⚙), tekin AI bilan urinib ko'ring.`)}
 function onl(){return navigator.onLine?0:new Promise(r=>{addEventListener('online',r,{once:true});setTimeout(r,60000)})}
-async function ai(p){const sys=`Sen tajribali akademik yozuvchisan. Faqat so'ralgan matnni yoz: sarlavha, markdown belgilari (#, *, **), kirish so'zlari va izohlarsiz. Matn ilmiy uslubda, ${LGS[LG]} bo'lsin.`;const s=K();if(s.k)return viaKey(sys,p,s);
+async function ai(p){const sys=`Sen tajribali akademik yozuvchisan. Faqat so'ralgan matnni yoz: sarlavha, markdown belgilari (#, *, **), kirish so'zlari va izohlarsiz. Matn ilmiy uslubda, ${LGS[LG]} bo'lsin.${XTRA?` Foydalanuvchining talab va ma'lumotlarini albatta bajar va matnda ishlat: ${XTRA}`:''}`;const s=K();if(s.k)return viaKey(sys,p,s);
 for(let i=0;i<6;i++){try{await onl();const r=await fetch('https://text.pollinations.ai/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:[{role:'system',content:sys},{role:'user',content:p}]})});if(r.ok){const t=await r.text();if(t.length>40)return t}}catch(e){}await sl(2500*(i+1))}throw new Error(`Tekin AI javob bermadi. «Davom ettirish»ni bosing.`)}
 const clean=t=>t.replace(/[#*_`]/g,'').trim().split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('');
 const lg2=m=>$('lg2').textContent=m,pr=v=>$('pb').style.width=v+'%';
 function items(pl,tw){const a=[{k:'kirish',t:'KIRISH',W:tw*.12,h:2}];pl.b.forEach((bt,b)=>{a.push({k:'b'+b,t:`${b+1}-BOB. ${bt.toUpperCase()}`,h:1});pl.p[b].forEach((pt,p)=>a.push({k:`p${b}${p}`,t:`${b+1}.${p+1}. ${pt}`,W:tw*.72/6}))});a.push({k:'xul',t:'XULOSA',W:tw*.05,h:2},{k:'tak',t:'TAKLIF VA TAVSIYALAR',W:tw*.03,h:2},{k:'ad',t:'FOYDALANILGAN ADABIYOTLAR',h:3});return a}
-async function run(){const pl=rdPlan();if(!pl){go(2);return}sv();ldC();const m=$('mavzu').value.trim(),f=$('fan').value.trim()||'umumiy',e=$('extra').value.trim(),tw=(+$('bet').value)*280;
-const A=items(pl,tw),G=A.filter(a=>a.W);let tot=0;G.forEach(a=>tot+=Math.max(1,Math.ceil(a.W/500)));tot+=1;let dn=0;
+function REQ(){const x=$('extra').value.trim(),q=[];if(x)q.push(`MUHIM: foydalanuvchining talab va ma'lumotlari (albatta hisobga ol va matnda ishlat): ${x}`);if($('rr').value=='1')q.push(`Matnda manbalarga kvadrat qavsda havola qo'y, masalan [3], [11] (1 dan 25 gacha raqamlar, adabiyotlar ro'yxatiga mos).`);q.push(`Ilmiy-rasmiy uslub, aniq fakt va raqamlar, O'zbekiston amaliyotidan misollar, takrorlarsiz, belgi va ro'yxatsiz uzluksiz paragraflar.`);return q.join(' ')}
+function lines(t){return t.replace(/[*#`]/g,'').split('\n').map(x=>x.trim()).filter(x=>x.includes('|')&&!/^[-:| ]+$/.test(x)).map(l=>{const c=l.split('|').map(x=>x.trim());if(c[0]==='')c.shift();if(c.length&&c[c.length-1]==='')c.pop();return c})}
+function parseTable(t){let title='';const rows=[];lines(t).forEach(c=>{if(/^(NOM|НОМ|NAME|НАЗВАНИЕ|TITLE)$/i.test(c[0])){title=c.slice(1).join(' ')}else rows.push(c)});if(rows.length<3)return null;const n=rows[0].length;if(n<2)return null;return{title,rows:rows.map(r=>{const q=r.slice(0,n);while(q.length<n)q.push('');return q})}}
+function parseChart(t){let title='';const it=[];lines(t).forEach(c=>{if(/^(NOM|НОМ|NAME|НАЗВАНИЕ|TITLE)$/i.test(c[0])){title=c.slice(1).join(' ')}else if(c.length>=2){const v=parseFloat(String(c[1]).replace(',','.').replace(/[^\d.\-]/g,''));if(!isNaN(v)&&v>0)it.push([c[0],v,c[1]])}});return it.length>=3?{title,it}:null}
+function renderTable(r,n){return `<p style="text-indent:0;text-align:right"><i>${WT[LG](n,esc(r.title))}</i></p><table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%;font-size:12pt">${r.rows.map((x,i)=>'<tr>'+x.map(c=>i?`<td>${esc(c)}</td>`:`<th bgcolor="#e8f1f2">${esc(c)}</th>`).join('')+'</tr>').join('')}</table><p style="text-indent:0;font-size:11pt"><i>${SRC[LG]}</i></p>`}
+function renderChart(r,n){const mx=Math.max(...r.it.map(x=>x[1]));return `<table width="100%" cellspacing="0" cellpadding="3" style="margin:8px 0">${r.it.map(x=>{const p=Math.max(3,Math.round(x[1]/mx*100));return `<tr><td style="width:32%;font-size:11pt">${esc(x[0])}</td><td style="width:56%"><table cellspacing="0" cellpadding="0" width="${p}%"><tr><td bgcolor="#0e8a94" style="background:#0e8a94;height:16px;font-size:2pt">&nbsp;</td></tr></table></td><td style="width:12%;font-size:11pt"><b>${esc(x[2])}</b></td></tr>`}).join('')}</table><p style="text-indent:0;text-align:center"><i>${WC[LG](n,esc(r.title))}</i></p><p style="text-indent:0;text-align:center;font-size:11pt"><i>${SRC[LG]}</i></p>`}
+async function run(){const pl=rdPlan();if(!pl){go(2);return}sv();ldC();XTRA=$('extra').value.trim();const m=$('mavzu').value.trim(),f=$('fan').value.trim()||'umumiy',tw=(+$('bet').value)*280;
+const ST=$('ri').value=='1',nt=+$('nt').value,nc=+$('nc').value;
+const TS=new Set(['p10','p11','p20','p21','p01','p00'].slice(0,nt)),CS=new Set(['p11','p20','p10','p21','p01','p00'].slice(0,nc));
+const partsOf=a=>a.k=='kirish'&&ST?1:Math.max(1,Math.ceil(a.W/500)),wOf=a=>a.k=='kirish'&&ST?900:a.W;
+const A=items(pl,tw),G=A.filter(a=>a.W);let tot=1+TS.size+CS.size;G.forEach(a=>tot+=partsOf(a));let dn=0;
 $('ck').innerHTML=A.filter(a=>a.h!=1).map(a=>`<li id="c_${a.k}"><span>○</span>${esc(a.t)}</li>`).join('');
 $('gb').disabled=true;$('dl').style.display='none';$('doc').style.display='none';$('stat').style.display='none';run_=true;wl();
 const mk=(k,c,s)=>{const li=$('c_'+k);if(li){li.className=c;li.firstChild.textContent=s}};
-const H={};
+const H={},TB={},CH={};
 async function job(){dn=0;for(const a of A){if(a.h==1)continue;if(a.k=='ad'){mk('ad','wk','⏳');lg2('Adabiyotlar tuzilmoqda...');
-const t=await cc('ad',()=>ai(`"${m}" mavzusi bo'yicha 25 ta adabiyot ro'yxati tuz: avval O'zbekiston qonunlari va Prezident farmonlari, keyin darsliklar, so'ng ilmiy maqolalar. Faqat haqiqatan mavjud, tanilgan manbalarni yoz. Har qator raqamsiz, alohida.`));
+const t=await cc('ad',()=>ai(`${REQ()}\n\n"${m}" mavzusi bo'yicha 25 ta adabiyot ro'yxati tuz: avval O'zbekiston qonunlari va Prezident farmonlari, keyin darsliklar, so'ng ilmiy maqolalar. Faqat haqiqatan mavjud, tanilgan manbalarni yoz. Har qator raqamsiz, alohida.`));
 H.ad=t.replace(/[#*]/g,'').split('\n').map(x=>x.trim().replace(/^\d+[\.\)]\s*/,'')).filter(Boolean).map((x,i)=>`<p>${i+1}. ${esc(x)}</p>`).join('');mk('ad','do','✓');pr(100);continue}
-const parts=Math.max(1,Math.ceil(a.W/500));let txt='',prev='';mk(a.k,'wk','⏳');lg2(`Yozilmoqda: ${a.t}`);
-for(let k=1;k<=parts;k++){const t=await cc(a.k+'#'+k,()=>ai(`Diplom ishi mavzusi: "${m}". Fan: ${f}. Bo'lim: "${a.t}". Taxminan ${Math.round(a.W/parts)} so'z yoz (${k}/${parts}-qism).${prev?` Oldingi qism oxiri: "${prev}". Takrorlamasdan davom ettir.`:''} ${e}`));txt+=clean(t);prev=t.slice(-250).replace(/\n/g,' ');dn++;pr(Math.min(98,dn/tot*100))}
-H[a.k]=txt;mk(a.k,'do','✓')}}
+const parts=partsOf(a),W=wOf(a);let txt='',prev='';mk(a.k,'wk','⏳');lg2(`Yozilmoqda: ${a.t}`);
+const ks_=a.k=='kirish'&&ST?` Kirish quyidagi tuzilishda bo'lsin, har bir band yangi paragrafda va o'z nomi bilan boshlansin: Mavzuning dolzarbligi; Tadqiqotning maqsadi; Tadqiqotning vazifalari (4-5 ta); Tadqiqot obyekti; Tadqiqot predmeti; Tadqiqot metodlari; Ishning ilmiy yangiligi; Ishning amaliy ahamiyati; Ishning tuzilishi.`:'';
+for(let k=1;k<=parts;k++){const t=await cc(a.k+'#'+k,()=>ai(`${REQ()}\n\nDiplom ishi mavzusi: "${m}". Fan: ${f}. Bo'lim: "${a.t}". Taxminan ${Math.round(W/parts)} so'z yoz (${k}/${parts}-qism).${prev?` Oldingi qism oxiri: "${prev}". Takrorlamasdan davom ettir.`:''}${ks_}`));txt+=clean(t);prev=t.slice(-250).replace(/\n/g,' ');dn++;pr(Math.min(98,dn/tot*100))}
+H[a.k]=txt;
+if(TS.has(a.k)){lg2(`Jadval tuzilmoqda: ${a.t}`);TB[a.k]=await cc('t_'+a.k,()=>ai(`Diplom ishi mavzusi: "${m}". Bo'lim: "${a.t}". Shu bo'lim uchun 1 ta ilmiy jadval tuz (mantiqiy, real ko'rinishdagi ma'lumotlar, yillar yoki ko'rsatkichlar bo'yicha). Format qat'iy: 1-qator: NOM|jadval nomi. Keyingi qatorlar: ustunlarni | bilan ajrat, 1-qator ustun sarlavhalari. 4-7 qator, 3-5 ustun. Boshqa hech narsa yozma.`));dn++;pr(Math.min(98,dn/tot*100))}
+if(CS.has(a.k)){lg2(`Diagramma tuzilmoqda: ${a.t}`);CH[a.k]=await cc('c_'+a.k,()=>ai(`Diplom ishi mavzusi: "${m}". Bo'lim: "${a.t}". Shu bo'lim uchun 1 ta ustunli diagramma ma'lumotlarini tuz (mantiqiy, real ko'rinishdagi). Format qat'iy: 1-qator: NOM|diagramma nomi. Keyingi 5-7 qator: yorliq|son (faqat raqam, birlik yozma). Boshqa hech narsa yozma.`));dn++;pr(Math.min(98,dn/tot*100))}
+mk(a.k,'do','✓')}}
 try{for(let at=0;at<4;at++){try{await job();break}catch(er){if(at==3)throw er;lg2('Uzilish. Qayta urinilmoqda...');await sl(6000)}}
-let body='',toc='';A.forEach(a=>{if(a.h==1){body+=`<h2 style="page-break-before:always;text-align:center">${esc(a.t)}</h2>`;toc+=`<p><b>${esc(a.t)}</b></p>`}else if(a.h==2||a.h==3){body+=`<h2 style="page-break-before:always;text-align:center">${esc(a.t)}</h2>`+H[a.k];toc+=`<p><b>${esc(a.t)}</b></p>`}else{body+=`<h3>${esc(a.t)}</h3>`+H[a.k];toc+=`<p style="margin-left:24px">${esc(a.t)}</p>`}});
-$('doc').innerHTML=cover()+`<h2 style="page-break-before:always;text-align:center">MUNDARIJA</h2>`+toc+body;
-const w=$('doc').innerText.split(/\s+/).length;$('stat').textContent=`📄 Taxminan ${w} so'z ≈ ${Math.round(w/280)} bet.`;$('stat').style.display='block';
-$('doc').style.display='block';$('dl').style.display='grid';pr(100);lg2(`✅ Tayyor! Matnni tekshiring, kerak bo'lsa shu yerda tahrirlang, so'ng yuklab oling.`);C.done=1;try{localStorage.setItem('ck3',JSON.stringify(C))}catch(e){}$('gb').textContent='Qayta yozish'}
+let nT=0,nC=0;const blk=a=>{let s=H[a.k]||'';if(TB[a.k]){const r=parseTable(TB[a.k]);if(r)s+=renderTable(r,++nT)}if(CH[a.k]){const r=parseChart(CH[a.k]);if(r)s+=renderChart(r,++nC)}return s};
+let body='',toc='';A.forEach(a=>{if(a.h==1){body+=`<h2 style="page-break-before:always;text-align:center">${esc(a.t)}</h2>`;toc+=`<p><b>${esc(a.t)}</b></p>`}else if(a.h==2||a.h==3){body+=`<h2 style="page-break-before:always;text-align:center">${esc(a.t)}</h2>`+blk(a);toc+=`<p><b>${esc(a.t)}</b></p>`}else{body+=`<h3>${esc(a.t)}</h3>`+blk(a);toc+=`<p style="margin-left:24px">${esc(a.t)}</p>`}});
+const d=$('doc');d.style.fontSize=$('fs').value+'pt';d.style.lineHeight=$('lh').value;
+d.innerHTML=cover()+`<h2 style="page-break-before:always;text-align:center">MUNDARIJA</h2>`+toc+body;
+const w=d.innerText.split(/\s+/).length;$('stat').textContent=`📄 Taxminan ${w} so'z ≈ ${Math.round(w/280)} bet. Jadval: ${nT} ta, diagramma: ${nC} ta.`;$('stat').style.display='block';
+d.style.display='block';$('dl').style.display='grid';pr(100);lg2(`✅ Tayyor! Matnni tekshiring, kerak bo'lsa shu yerda tahrirlang, so'ng yuklab oling.`);C.done=1;try{localStorage.setItem('ck3',JSON.stringify(C))}catch(e){}$('gb').textContent='Qayta yozish'}
 catch(er){lg2('❌ '+er.message);$('gb').textContent='▶ Davom ettirish'}
 run_=false;try{WL&&WL.release()}catch(er){}WL=null;$('gb').disabled=false}
-function dw(){const h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>@page{size:A4;margin:2cm 1.5cm 2cm 3cm}body{font-family:"Times New Roman";font-size:14pt;line-height:150%}p{text-align:justify;text-indent:1.25cm;margin:0}</style></head><body>'+$('doc').innerHTML+'</body></html>';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿',h],{type:'application/msword'}));a.download='diplom_ishi.doc';a.click()}
+function dw(){const h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>@page{size:A4;margin:2cm 1.5cm 2cm 3cm}body{font-family:"Times New Roman";font-size:'+$('fs').value+'pt;line-height:'+Math.round(+$('lh').value*100)+'%}p{text-align:justify;text-indent:1.25cm;margin:0}</style></head><body>'+$('doc').innerHTML+'</body></html>';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿',h],{type:'application/msword'}));a.download='diplom_ishi.doc';a.click()}
 function rs(){$('bn').style.display='none';go(4);run()}
 function rx(){try{localStorage.removeItem('ck3')}catch(e){}C={s:'',x:{}};$('bn').style.display='none'}
 (()=>{try{const o=JSON.parse(localStorage.getItem('frm3')||'{}');FF.forEach(i=>{if(o[i]!=null)$(i).value=o[i]});bv.textContent=$('bet').value;D=o.D||0;LG=o.L||0;setPick('dz',D);setPick('lg',LG);PM=o.pm||'';if(o.pl)renderPlan(o.pl);
