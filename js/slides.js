@@ -35,9 +35,72 @@
     const q = `${r || S.f.mavzu}, professional high quality photo, clean composition, no text, no letters, no watermark`;
     return `https://image.pollinations.ai/prompt/${encodeURIComponent(q)}?width=${w}&height=${h}&nologo=true&seed=${sd}`;
   }
-  const slideImg = s => s.own || aiImg(s.r || s.t, s.seed, 832, 1064);
-  const coverImg = () => S.cover.own || aiImg(S.cover.r || S.f.mavzu, S.cover.seed, 1280, 720);
+  /* Rasm manbai: o'z rasmi, Gemini (kalit bo'lsa) yoki tekin Pollinations */
+  let gemOff = '';
+  const gemOn = () => !gemOff && AI.canImage();
+  const spec = (own, r, sd, ratio, w, h) => own ? { url: own } : gemOn() ? { g: [r, sd, ratio] } : { url: aiImg(r, sd, w, h) };
+  const slideImg = s => spec(s.own, s.r || s.t, s.seed, '3:4', 832, 1064);
+  const coverImg = () => spec(S.cover.own, S.cover.r || S.f.mavzu, S.cover.seed, '16:9', 1280, 720);
   const hasCoverImg = () => imgsOn() || !!S.cover.own;
+
+  /* Gemini rasmlari brauzerning IndexedDB xotirasida saqlanadi (localStorage uchun juda katta) */
+  const IDB = (() => {
+    let dbp;
+    const db = () => dbp || (dbp = new Promise((ok, no) => {
+      const r = indexedDB.open('bitiruv', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('img');
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    }));
+    const tx = (mode, fn) => db().then(d => new Promise((ok, no) => {
+      const t = d.transaction('img', mode), rq = fn(t.objectStore('img'));
+      t.oncomplete = () => ok(rq.result); t.onerror = () => no(t.error);
+    }));
+    return { get: k => tx('readonly', s => s.get(k)).catch(() => undefined), set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => {}) };
+  })();
+  /* Bir vaqtda ko'pi bilan 2 ta rasm so'raladi */
+  let running = 0; const waiting = [];
+  const queue = fn => new Promise((ok, no) => {
+    const go = () => { running++; fn().then(ok, no).finally(() => { running--; if (waiting.length) waiting.shift()(); }); };
+    running < 2 ? go() : waiting.push(go);
+  });
+  function toJpeg(src, max) {
+    return new Promise((ok, no) => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        ok(c.toDataURL('image/jpeg', .85));
+      };
+      im.onerror = no; im.src = src;
+    });
+  }
+  const GP = {};
+  function gemSrc(r, sd, ratio) {
+    const k = `g|${ratio}|${sd}|${r}`;
+    return GP[k] || (GP[k] = (async () => {
+      const hit = await IDB.get(k); if (hit) return hit;
+      const raw = await queue(() => AI.image(`${r}. Topic: ${S.f.mavzu}. Professional high quality photo, clean composition, no text, no letters, no watermark.`, ratio));
+      const d = await toJpeg(raw, 1280);
+      await IDB.set(k, d);
+      return d;
+    })().catch(e => { delete GP[k]; throw e; }));
+  }
+  const srcOf = sp => sp.url ? Promise.resolve(sp.url) : gemSrc(...sp.g);
+  function gemFail(e) {
+    if (gemOff) return;
+    gemOff = e.message || 'xato';
+    status(`⚠ Gemini rasm chiza olmadi (${gemOff}). O'rniga tekin AI rasmlari qo'yildi.`);
+    render();
+  }
+  /* Ekrandagi Gemini rasmlarini chizdirib, tayyor bo'lgach joyiga qo'yish */
+  function hydrate() {
+    $$('#slides img[data-gp]').forEach(im => {
+      const { gp, gs, gr } = im.dataset;
+      im.removeAttribute('data-gp');
+      gemSrc(gp, +gs, gr).then(d => { im.src = d; im.parentNode.classList.remove('wait'); }).catch(gemFail);
+    });
+  }
 
   /* Yuklangan rasmni kichraytirib saqlash (brauzer xotirasi cheklangan) */
   function shrink(file) {
@@ -159,7 +222,7 @@ N|ma'ruzachi uchun izoh (1-2 gap)`;
       S.slides = r.slides.slice(0, n);
       S.cover = { r: r.coverR, seed: seed(), own: S.cover.own || '' };
       save(); render();
-      status(`✅ ${S.slides.length + 2} ta slayd tayyor.${imgsOn() ? ' Rasmlar chizilmoqda — biroz kuting.' : ''} Tekshirib, tahrirlang.`);
+      status(`✅ ${S.slides.length + 2} ta slayd tayyor.${imgsOn() ? (gemOn() ? ' Rasmlarni Gemini chizmoqda — biroz kuting.' : ' Rasmlar chizilmoqda — biroz kuting.') : ''} Tekshirib, tahrirlang.`);
       $('tqResult').scrollIntoView({ behavior: 'smooth' });
     } catch (e) { status('❌ ' + e.message); }
     clearInterval(tick); $('tqPb').style.width = '100%';
@@ -208,7 +271,9 @@ N|ma'ruzachi uchun izoh (1-2 gap)`;
   }
 
   /* ---------- Ko'rinish ---------- */
-  const pic = src => `<div class="pic"><img src="${esc(src)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg')"></div>`;
+  const pic = sp => sp.url
+    ? `<div class="pic"><img src="${esc(sp.url)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg')"></div>`
+    : `<div class="pic wait"><img alt="" data-gp="${esc(sp.g[0])}" data-gs="${sp.g[1]}" data-gr="${sp.g[2]}"></div>`;
 
   function coverHtml() {
     const f = S.f, who = [];
@@ -259,12 +324,14 @@ N|ma'ruzachi uchun izoh (1-2 gap)`;
     if (!S.slides.length) { $('slides').innerHTML = ''; return; }
     $('slides').innerHTML = `<div class="sl-wrap" id="slCover">${coverHtml()}</div>` +
       S.slides.map(slideHtml).join('') + `<div class="sl-wrap" id="slEnd">${endHtml()}</div>`;
+    hydrate();
   }
   /* Forma o'zgarganda faqat titul va yakuniy slaydni yangilash (tahrir fokusini buzmaslik uchun) */
   function renderFrame() {
     if (!S.slides.length) return;
     $('slCover').innerHTML = coverHtml();
     $('slEnd').innerHTML = endHtml();
+    hydrate();
   }
 
   /* Slayddagi tahrirlarni saqlash */
@@ -356,7 +423,12 @@ N|ma'ruzachi uchun izoh (1-2 gap)`;
     const worker = async () => {
       while (jobs.length) {
         const [k, src, bw, bh] = jobs.shift();
-        try { IM[k] = await cropTo(src, bw, bh); } catch (e) { failed++; }
+        try { IM[k] = await cropTo(await srcOf(src), bw, bh); }
+        catch (e) {
+          // Gemini chiza olmasa, shu rasm uchun tekin AI rasmini sinaymiz
+          if (src.g) { try { IM[k] = await cropTo(src.g[2] === '16:9' ? aiImg(src.g[0], src.g[1], 1280, 720) : aiImg(src.g[0], src.g[1], 832, 1064), bw, bh); } catch (e2) { failed++; } }
+          else failed++;
+        }
         progress(`Rasmlar tayyorlanmoqda: ${++done}/${done + jobs.length}`);
       }
     };
