@@ -6,27 +6,80 @@ const AI = (() => {
   /* Ro'yxatni olib bo'lmasa ishlatiladigan zaxira nomlar ("-latest" nomlari doim eng yangi modelga ishora qiladi) */
   const GEMINI_FALLBACK = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
   const GBASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-  let geminiCache = null;
+  const GEMINI_IMG_FALLBACK = ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview'];
+  let geminiCache = null, gImgCache = null, listCache = null;
+  const ver = n => (n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1] * 1;
 
-  /* Kalit uchun hozir ochiq bo'lgan Gemini modellarini Google'ning o'zidan so'rab olish */
+  /* Kalit uchun ochiq modellar nomlari (generateContent qila oladiganlari) */
+  async function listModels(key) {
+    if (listCache && listCache.key === key) return listCache.p;
+    const p = fetch(`${GBASE}?pageSize=200&key=${encodeURIComponent(key)}`)
+      .then(r => r.ok ? r.json() : { models: [] })
+      .then(j => (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, '')))
+      .catch(() => []);
+    listCache = { key, p };
+    return p;
+  }
+
+  /* Matn uchun: Google ro'yxatidagi eng yangi "flash" model */
   async function geminiModels(key) {
     if (geminiCache && geminiCache.key === key) return geminiCache.list.slice();
-    let list = [];
-    try {
-      const r = await fetch(`${GBASE}?pageSize=200&key=${encodeURIComponent(key)}`);
+    const list = (await listModels(key))
+      .filter(n => /^gemini-.*flash/.test(n) && !/(image|tts|audio|live|embed|preview|exp|thinking|\d{3}$)/.test(n))
+      // yangi versiya oldinda; bir xil versiyada "lite" bo'lmagani oldinda
+      .sort((a, b) => ver(b) - ver(a) || /lite/.test(a) - /lite/.test(b));
+    geminiCache = { key, list: [...new Set([...list.slice(0, 4), ...GEMINI_FALLBACK])] };
+    return geminiCache.list.slice();
+  }
+
+  /* Rasm uchun: nomida "image" bor Gemini modellari (flash oldinda, keyin yangisi) */
+  async function geminiImageModels(key) {
+    if (gImgCache && gImgCache.key === key) return gImgCache.list.slice();
+    const list = (await listModels(key))
+      .filter(n => /^gemini-.*image/.test(n) && !/(tts|audio|live|embed)/.test(n))
+      .sort((a, b) => /pro/.test(a) - /pro/.test(b) || ver(b) - ver(a) || /preview/.test(a) - /preview/.test(b));
+    gImgCache = { key, list: [...new Set([...list.slice(0, 3), ...GEMINI_IMG_FALLBACK])] };
+    return gImgCache.list.slice();
+  }
+
+  /* Gemini bilan rasm chizish. Natija: data-URL. ratio: "3:4", "16:9"... */
+  async function image(prompt, ratio) {
+    const s = getKey();
+    if (s.p !== 'gemini' || !s.k) throw new Error('Gemini kaliti yo\'q');
+    const models = await geminiImageModels(s.k);
+    let last = '', noCfg = false;
+    for (let i = 0; i < 6 && models.length; i++) {
+      const m = models[0];
+      const gc = { responseModalities: ['TEXT', 'IMAGE'] };
+      if (!noCfg) gc.imageConfig = { aspectRatio: ratio };
+      let r;
+      try {
+        await online();
+        r = await fetch(`${GBASE}/${m}:generateContent?key=${encodeURIComponent(s.k)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: gc })
+        });
+      } catch (e) { last = String(e.message); await sleep(2000); continue; }
       if (r.ok) {
-        const ver = n => (n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1] * 1;
-        list = ((await r.json()).models || [])
-          .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-          .map(m => m.name.replace(/^models\//, ''))
-          .filter(n => /^gemini-.*flash/.test(n) && !/(image|tts|audio|live|embed|preview|exp|thinking|\d{3}$)/.test(n))
-          // yangi versiya oldinda; bir xil versiyada "lite" bo'lmagani oldinda
-          .sort((a, b) => ver(b) - ver(a) || /lite/.test(a) - /lite/.test(b));
+        const j = await r.json();
+        const p = ((j.candidates && j.candidates[0] && j.candidates[0].content || {}).parts || []).find(x => x.inlineData || x.inline_data);
+        if (p) { const d = p.inlineData || p.inline_data; return `data:${d.mimeType || d.mime_type || 'image/png'};base64,${d.data}`; }
+        last = 'rasm qaytmadi';
+        continue;
       }
-    } catch (e) { /* tarmoq xatosi — zaxira ro'yxat */ }
-    list = [...new Set([...list.slice(0, 4), ...GEMINI_FALLBACK])];
-    geminiCache = { key, list };
-    return list.slice();
+      const msg = (await r.text()).slice(0, 300);
+      last = r.status + ': ' + msg;
+      if (r.status === 400 && !noCfg && /imageConfig|aspect/i.test(msg)) { noCfg = true; i--; continue; } // eski model o'lcham sozlamasini bilmaydi
+      if (r.status === 404 || r.status === 400) { models.shift(); gImgCache.list = gImgCache.list.filter(x => x !== m); noCfg = false; continue; }
+      if (r.status === 429) {
+        // "limit: 0" — tekin kalitda rasm chizish umuman yo'q; qayta urinish befoyda
+        if (/limit:\s*0\b|free_tier|billing/i.test(msg)) throw new Error('kalitingizning tekin limitida rasm chizish yo\'q (Google billing kerak)');
+        await sleep(6000); continue;
+      }
+      if (r.status >= 500) { await sleep(3000); continue; }
+      throw new Error(last); // 401/403 — kalit xatosi
+    }
+    throw new Error(last || 'rasm modeli topilmadi');
   }
 
   const getKey = () => store.get(KEY, {});
@@ -128,5 +181,7 @@ const AI = (() => {
     return s.k ? viaKey(sys, prompt, s) : viaFree(sys, prompt);
   }
 
-  return { ask, getKey, saveKey, delKey };
+  const canImage = () => { const s = getKey(); return s.p === 'gemini' && !!s.k; };
+
+  return { ask, image, canImage, getKey, saveKey, delKey };
 })();

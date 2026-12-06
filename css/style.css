@@ -182,6 +182,9 @@ output{color:var(--teal);font-weight:700}
 .slide .pic img{width:100%;height:100%;object-fit:cover;display:block}
 .slide .pic.noimg img{display:none}
 .slide .pic.noimg{background:repeating-linear-gradient(45deg,var(--card) 0 2cqw,color-mix(in srgb,var(--ac) 25%,var(--bg)) 2cqw 4cqw)}
+.slide .pic.wait{background:linear-gradient(100deg,var(--card) 30%,color-mix(in srgb,var(--ac) 35%,var(--card)) 50%,var(--card) 70%) 0 0/300% 100%;animation:shim 1.4s linear infinite}
+.slide .pic.wait img{opacity:0}
+@keyframes shim{to{background-position:-150% 0}}
 .slide.l-img-r .pic{right:0;border-left:.9cqw solid var(--ac)}
 .slide.l-img-l .pic{left:0;border-right:.9cqw solid var(--ac)}
 .slide.l-img-r .txt{right:48cqw}
