@@ -31,16 +31,46 @@
   function fillForm() { Object.entries(FORM).forEach(([k, id]) => { if (S.f[k] != null && S.f[k] !== '') $(id).value = S.f[k]; }); }
 
   /* ---------- Rasmlar ---------- */
-  function aiImg(r, sd, w, h) {
-    const q = `${r || S.f.mavzu}, professional high quality photo, clean composition, no text, no letters, no watermark`;
-    return `https://image.pollinations.ai/prompt/${encodeURIComponent(q)}?width=${w}&height=${h}&nologo=true&seed=${sd}`;
-  }
-  /* Rasm manbai: o'z rasmi, Gemini (kalit bo'lsa) yoki tekin Pollinations */
+  /* Rasm manbai: o'z rasmi, Gemini (kalit bo'lsa) yoki Wikimedia Commons'dagi erkin fotosuratlar */
   let gemOff = '';
   const gemOn = () => !gemOff && AI.canImage();
-  const spec = (own, r, sd, ratio, w, h) => own ? { url: own } : gemOn() ? { g: [r, sd, ratio] } : { url: aiImg(r, sd, w, h) };
-  const slideImg = s => spec(s.own, s.r || s.t, s.seed, '3:4', 832, 1064);
-  const coverImg = () => spec(S.cover.own, S.cover.r || S.f.mavzu, S.cover.seed, '16:9', 1280, 720);
+  const spec = (own, r, sd, ratio) => own ? { url: own } : gemOn() ? { g: [r, sd, ratio] } : { w: [r, sd] };
+  const slideImg = s => spec(s.own, s.r || s.t, s.seed, '3:4');
+  const coverImg = () => spec(S.cover.own, S.cover.r || S.f.mavzu, S.cover.seed, '16:9');
+
+  /* Wikimedia Commons: kalitsiz, tekin, erkin litsenziyali fotosuratlar */
+  const STOP = new Set('photo photograph image picture professional quality high clean composition illustration concept background modern the and with for from into about over under showing their its'.split(' '));
+  const WQ = {};
+  function wikiList(q) {
+    return WQ[q] || (WQ[q] = (async () => {
+      const words = String(q).replace(/[^A-Za-z0-9\s-]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w.toLowerCase()));
+      const tries = [...new Set([words.slice(0, 4), words.slice(0, 3), words.slice(0, 2), words.slice(0, 1)].filter(a => a.length).map(a => a.join(' ')))];
+      for (const t of tries) {
+        const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=40' +
+          `&gsrsearch=${encodeURIComponent(t + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=1200`;
+        try {
+          const j = await (await fetch(u)).json();
+          const L = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index)
+            .map(p => p.imageinfo && p.imageinfo[0])
+            .filter(i => i && i.mime === 'image/jpeg' && i.width >= 900 && i.height >= 500 && i.thumburl)
+            .map(i => i.thumburl);
+          if (L.length >= 2) return L;
+        } catch (e) { /* tarmoq xatosi — keyingi so'rov */ }
+      }
+      return [];
+    })().then(L => { if (!L.length) delete WQ[q]; return L; }));
+  }
+  const usedW = new Map(); // bir xil rasm ikki slaydga tushmasin
+  async function wikiSrc(q, sd) {
+    const L = await wikiList(q), key = `${q}|${sd}`;
+    if (!L.length) throw new Error('rasm topilmadi');
+    if (usedW.has(key)) return usedW.get(key);
+    const taken = new Set(usedW.values());
+    for (let j = 0; j < L.length; j++) {
+      const u = L[(sd + j) % L.length];
+      if (!taken.has(u) || j === L.length - 1) { usedW.set(key, u); return u; }
+    }
+  }
   const hasCoverImg = () => imgsOn() || !!S.cover.own;
 
   /* Gemini rasmlari brauzerning IndexedDB xotirasida saqlanadi (localStorage uchun juda katta) */
@@ -86,19 +116,25 @@
       return d;
     })().catch(e => { delete GP[k]; throw e; }));
   }
-  const srcOf = sp => sp.url ? Promise.resolve(sp.url) : gemSrc(...sp.g);
+  const srcOf = sp => sp.url ? Promise.resolve(sp.url) : sp.g ? gemSrc(...sp.g) : wikiSrc(...sp.w);
   function gemFail(e) {
     if (gemOff) return;
     gemOff = e.message || 'xato';
-    status(`⚠ Gemini rasm chiza olmadi (${gemOff}). O'rniga tekin AI rasmlari qo'yildi.`);
+    status(`⚠ Gemini rasm chiza olmadi (${gemOff}). O'rniga Wikimedia fotosuratlari qo'yildi.`);
     render();
   }
-  /* Ekrandagi Gemini rasmlarini chizdirib, tayyor bo'lgach joyiga qo'yish */
+  /* Ekrandagi rasmlarni (Gemini yoki Wikimedia) olib, tayyor bo'lgach joyiga qo'yish */
   function hydrate() {
-    $$('#slides img[data-gp]').forEach(im => {
-      const { gp, gs, gr } = im.dataset;
-      im.removeAttribute('data-gp');
-      gemSrc(gp, +gs, gr).then(d => { im.src = d; im.parentNode.classList.remove('wait'); }).catch(gemFail);
+    $$('#slides img[data-sp]').forEach(im => {
+      const sp = JSON.parse(im.dataset.sp);
+      im.removeAttribute('data-sp');
+      const box = im.parentNode;
+      im.onload = () => box.classList.remove('wait');
+      im.onerror = () => { box.classList.remove('wait'); box.classList.add('noimg'); };
+      srcOf(sp).then(d => { im.src = d; }).catch(e => {
+        if (sp.g) gemFail(e);
+        else { box.classList.remove('wait'); box.classList.add('noimg'); }
+      });
     });
   }
 
@@ -182,7 +218,7 @@
 
   const FMT = `Format qat'iy (boshqa hech narsa yozma):
 S|slayd sarlavhasi
-R|shu slayd uchun rasm tavsifi INGLIZ tilida (fotosurat uchun 6-12 so'z, matnsiz)
+R|shu slayd rasmi uchun 2-4 ta INGLIZCHA kalit so'z (fotosurat qidirish uchun, masalan: supermarket shelves products)
 - punkt
 - punkt
 - punkt
@@ -215,14 +251,14 @@ N|ma'ruzachi uchun izoh (1-2 gap)`;
       const t = await AI.ask(`${baseCtx()}\n\nShu mavzuda ${n} ta slayddan iborat taqdimot tuz (titul va «rahmat» slaydlari bundan tashqari, ularni yozma). ` +
         `Birinchi slayd — mavzuning dolzarbligi, keyin maqsad va vazifalar, so'ng asosiy mazmun, tahlil va natijalar, oxirgisi — xulosa va takliflar. ` +
         `Har slaydda 3-5 ta qisqa punkt (har biri 15 so'zdan oshmasin), aniq fakt va raqamlar bilan. 2-3 ta slaydga K| qatori bilan asosiy raqam qo'sh.\n` +
-        `Eng birinchi qatorda titul slaydi uchun rasm tavsifini yoz: T|ingliz tilida 6-12 so'z.\n\n${FMT}\n\nT|...\nS|...`,
+        `Eng birinchi qatorda titul slaydi rasmi uchun yoz: T|2-4 ta inglizcha kalit so'z.\n\n${FMT}\n\nT|...\nS|...`,
         { lang: S.lg, extra: S.f.extra.trim() });
       const r = parse(t);
       if (r.slides.length < 2) throw new Error(`AI javobini tushunib bo'lmadi. Qayta urinib ko'ring.`);
       S.slides = r.slides.slice(0, n);
       S.cover = { r: r.coverR, seed: seed(), own: S.cover.own || '' };
       save(); render();
-      status(`✅ ${S.slides.length + 2} ta slayd tayyor.${imgsOn() ? (gemOn() ? ' Rasmlarni Gemini chizmoqda — biroz kuting.' : ' Rasmlar chizilmoqda — biroz kuting.') : ''} Tekshirib, tahrirlang.`);
+      status(`✅ ${S.slides.length + 2} ta slayd tayyor.${imgsOn() ? (gemOn() ? ' Rasmlarni Gemini chizmoqda — biroz kuting.' : ' Rasmlar yuklanmoqda.') : ''} Tekshirib, tahrirlang.`);
       $('tqResult').scrollIntoView({ behavior: 'smooth' });
     } catch (e) { status('❌ ' + e.message); }
     clearInterval(tick); $('tqPb').style.width = '100%';
@@ -273,7 +309,7 @@ N|ma'ruzachi uchun izoh (1-2 gap)`;
   /* ---------- Ko'rinish ---------- */
   const pic = sp => sp.url
     ? `<div class="pic"><img src="${esc(sp.url)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg')"></div>`
-    : `<div class="pic wait"><img alt="" data-gp="${esc(sp.g[0])}" data-gs="${sp.g[1]}" data-gr="${sp.g[2]}"></div>`;
+    : `<div class="pic wait"><img alt="" data-sp="${esc(JSON.stringify(sp))}"></div>`;
 
   function coverHtml() {
     const f = S.f, who = [];
@@ -322,7 +358,8 @@ N|ma'ruzachi uchun izoh (1-2 gap)`;
   function render() {
     $('tqResult').hidden = !S.slides.length;
     if (!S.slides.length) { $('slides').innerHTML = ''; return; }
-    $('slides').innerHTML = `<div class="sl-wrap" id="slCover">${coverHtml()}</div>` +
+    const warn = gemOff && imgsOn() ? `<p class="note warn top">⚠ Gemini rasm chiza olmadi: ${esc(gemOff)}. Shuning uchun Wikimedia Commons'dagi erkin fotosuratlar qo'yildi.</p>` : '';
+    $('slides').innerHTML = warn + `<div class="sl-wrap" id="slCover">${coverHtml()}</div>` +
       S.slides.map(slideHtml).join('') + `<div class="sl-wrap" id="slEnd">${endHtml()}</div>`;
     hydrate();
   }
@@ -425,8 +462,8 @@ N|ma'ruzachi uchun izoh (1-2 gap)`;
         const [k, src, bw, bh] = jobs.shift();
         try { IM[k] = await cropTo(await srcOf(src), bw, bh); }
         catch (e) {
-          // Gemini chiza olmasa, shu rasm uchun tekin AI rasmini sinaymiz
-          if (src.g) { try { IM[k] = await cropTo(src.g[2] === '16:9' ? aiImg(src.g[0], src.g[1], 1280, 720) : aiImg(src.g[0], src.g[1], 832, 1064), bw, bh); } catch (e2) { failed++; } }
+          // Gemini chiza olmasa, shu rasm uchun Wikimedia fotosuratini sinaymiz
+          if (src.g) { try { IM[k] = await cropTo(await wikiSrc(src.g[0], src.g[1]), bw, bh); } catch (e2) { failed++; } }
           else failed++;
         }
         progress(`Rasmlar tayyorlanmoqda: ${++done}/${done + jobs.length}`);
