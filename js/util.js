@@ -35,3 +35,5 @@ const LANG = {
 /* Taqdimot uchun */
 LANG.thanks = [`E'tiboringiz uchun rahmat!`, `Эътиборингиз учун раҳмат!`, `Спасибо за внимание!`, `Thank you for your attention!`];
 LANG.speaker = [`Ma'ruzachi`, `Маърузачи`, `Докладчик`, `Speaker`];
+LANG.plan = [`Reja`, `Режа`, `План`, `Outline`];
+LANG.questions = [`Savollaringiz bo'lsa, marhamat`, `Саволларингиз бўлса, марҳамат`, `Готов ответить на ваши вопросы`, `Questions are welcome`];
