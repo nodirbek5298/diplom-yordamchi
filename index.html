@@ -13,21 +13,27 @@
 
 <header class="hero">
   <div class="hero-in">
-    <div class="brand">
+    <a class="brand" href="#" title="Bosh sahifa">
       <span class="logo" aria-hidden="true"></span>
       <div>
         <h1>Bitiruv</h1>
-        <p>Diplom ishi yordamchisi</p>
+        <p>Diplom ishi va taqdimot yordamchisi</p>
       </div>
-    </div>
+    </a>
     <button id="gear" class="icon-btn" type="button" aria-expanded="false" aria-controls="set" title="AI sozlamalari">⚙ <span>AI kaliti</span></button>
   </div>
-  <p class="tagline">Reja, titul varag'i, matn, jadval va diagramma — bir joyda.</p>
+  <p class="tagline">Diplom ishi va himoya uchun taqdimot — bir joyda.</p>
   <span class="badge">100% tekin · ro'yxatdan o'tish shart emas</span>
 </header>
 
-<main>
-  <!-- AI kaliti -->
+<nav class="modes" id="modes" aria-label="Bo'limlar" hidden>
+  <a href="#" class="home-link" title="Bosh sahifa">⌂</a>
+  <a href="#diplom" data-mode="diplom">📘 Diplom ishi</a>
+  <a href="#taqdimot" data-mode="taqdimot">📊 Taqdimot</a>
+</nav>
+
+<!-- AI kaliti (ikkala bo'lim uchun umumiy) -->
+<div class="wrap">
   <section class="card" id="set" hidden>
     <h2>AI kaliti <small>ixtiyoriy</small></h2>
     <div class="grid2">
@@ -41,6 +47,28 @@
     </div>
     <p class="note" id="kn">Kalit faqat shu brauzerda saqlanadi, serverga yuborilmaydi. Kiritilmasa, tekin AI ishlaydi.</p>
   </section>
+</div>
+
+<!-- Bosh sahifa -->
+<main id="home" class="home">
+  <h2 class="home-title">Nima tayyorlaymiz?</h2>
+  <div class="tiles">
+    <a class="tile" href="#diplom">
+      <span class="tile-ic">📘</span>
+      <b>Diplom ishi</b>
+      <span>Reja, titul varag'i, kirish, boblar, xulosa, jadval va diagrammalar. Word va PDF.</span>
+      <i>Boshlash →</i>
+    </a>
+    <a class="tile alt" href="#taqdimot">
+      <span class="tile-ic">📊</span>
+      <b>Taqdimot</b>
+      <span>Himoya yoki seminar uchun slaydlar: sarlavha, punktlar, ma'ruzachi izohlari. PowerPoint va PDF.</span>
+      <i>Boshlash →</i>
+    </a>
+  </div>
+</main>
+
+<main id="app-diplom" hidden>
 
   <!-- Yarim qolgan ish -->
   <div id="bn" class="resume" hidden>
@@ -150,12 +178,64 @@
   </section>
 </main>
 
-<footer class="foot">Bitiruv · diplom ishi yordamchisi · ma'lumotlaringiz faqat shu brauzerda saqlanadi</footer>
+<!-- Taqdimot -->
+<main id="app-taqdimot" hidden>
+  <section class="card">
+    <h2>Taqdimot</h2>
+    <button class="btn ghost slim" type="button" id="tqFromDip">📘 Diplom ishidagi ma'lumotlardan olish</button>
+    <label for="tqMavzu">Taqdimot mavzusi</label>
+    <textarea id="tqMavzu" rows="2" placeholder="Masalan: Raqamli iqtisodiyot va uning O'zbekistondagi rivoji"></textarea>
+    <div class="grid2">
+      <div><label for="tqN">Slaydlar soni</label>
+        <select id="tqN"><option value="6">6 ta</option><option value="8">8 ta</option><option value="10" selected>10 ta</option><option value="12">12 ta</option><option value="15">15 ta</option></select></div>
+      <div><label for="tqTur">Maqsad</label>
+        <select id="tqTur"><option value="diplom ishi himoyasi">Diplom ishi himoyasi</option><option value="seminar ma'ruzasi">Seminar / ma'ruza</option><option value="kurs ishi himoyasi">Kurs ishi himoyasi</option><option value="ilmiy konferensiya ma'ruzasi">Konferensiya</option></select></div>
+    </div>
+    <label>Til</label>
+    <div class="chips" id="tqLg"><button type="button" class="on">O'zbek</button><button type="button">Ўзбек (кирилл)</button><button type="button">Rus</button><button type="button">Eng</button></div>
+    <div class="grid2">
+      <div><label for="tqBaj">Ma'ruzachi (F.I.SH.)</label><input id="tqBaj"></div>
+      <div><label for="tqRah">Ilmiy rahbar <small>ixtiyoriy</small></label><input id="tqRah"></div>
+    </div>
+    <div class="grid2">
+      <div><label for="tqUni">Universitet <small>ixtiyoriy</small></label><input id="tqUni"></div>
+      <div><label for="tqSh">Shahar va yil</label><input id="tqSh" placeholder="Toshkent — 2026"></div>
+    </div>
+    <label for="tqExtra">Qo'shimcha ma'lumot va talablar <small>AI albatta inobatga oladi</small></label>
+    <textarea id="tqExtra" rows="4" placeholder="Natijalaringiz, raqamlar, qaysi jihatlarga urg'u berish kerakligi va hokazo."></textarea>
+    <label>Dizayn</label>
+    <div class="themes" id="tqTheme">
+      <button type="button" class="on" data-t="naqsh"><span class="sw" style="background:#0b2a4a;border-color:#d4a72c"></span>Naqsh</button>
+      <button type="button" data-t="oq"><span class="sw" style="background:#fff;border-color:#0e8a94"></span>Oq</button>
+      <button type="button" data-t="qogoz"><span class="sw" style="background:#f8f3e6;border-color:#b3352b"></span>Qog'oz</button>
+      <button type="button" data-t="yashil"><span class="sw" style="background:#0f3d2e;border-color:#f5d76e"></span>Yashil</button>
+    </div>
+    <button class="btn" type="button" id="tqGo">Slaydlarni yaratish</button>
+    <div class="bar" id="tqBar" hidden><i id="tqPb"></i></div>
+    <div id="tqStatus" class="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="tqResult" hidden>
+    <h2>Slaydlar</h2>
+    <p class="note top">Matnni slaydning o'zida tahrirlang — o'zgarishlar avtomatik saqlanadi. ↻ — slaydni qayta yozish, ✕ — o'chirish.</p>
+    <div id="slides"></div>
+    <button class="btn ghost slim" type="button" id="tqAdd">+ Bo'sh slayd qo'shish</button>
+    <div class="grid2">
+      <button class="btn" type="button" id="tqPptx">⬇ PowerPoint (.pptx)</button>
+      <button class="btn ghost" type="button" id="tqPdf">🖨 PDF / chop etish</button>
+    </div>
+    <p class="note warn">⚠ AI xato qilishi mumkin: raqam va faktlarni tekshiring. Har bir slayd ostidagi «Ma'ruzachi izohi» PowerPoint faylida izoh (notes) bo'lib tushadi.</p>
+  </section>
+</main>
+
+<footer class="foot">Bitiruv · diplom ishi va taqdimot yordamchisi · ma'lumotlaringiz faqat shu brauzerda saqlanadi</footer>
 
 <script src="js/util.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/doc.js"></script>
 <script src="js/export.js"></script>
 <script src="js/app.js"></script>
+<script src="js/slides.js"></script>
+<script src="js/router.js"></script>
 </body>
 </html>

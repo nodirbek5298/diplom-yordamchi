@@ -31,3 +31,7 @@ const LANG = {
   sup:  [`Ilmiy rahbar`, `Илмий раҳбар`, `Научный руководитель`, `Supervisor`],
   fac:  [(f, g) => `${f} fakulteti, ${g} guruh`, (f, g) => `${f} факультети, ${g} гуруҳ`, (f, g) => `Факультет: ${f}, группа ${g}`, (f, g) => `Faculty: ${f}, group ${g}`]
 };
+
+/* Taqdimot uchun */
+LANG.thanks = [`E'tiboringiz uchun rahmat!`, `Эътиборингиз учун раҳмат!`, `Спасибо за внимание!`, `Thank you for your attention!`];
+LANG.speaker = [`Ma'ruzachi`, `Маърузачи`, `Докладчик`, `Speaker`];

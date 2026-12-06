@@ -1,6 +1,7 @@
 # Bitiruv — diplom ishi yordamchisi
 
-Tekin, ro'yxatdan o'tishsiz ishlaydigan, o'zbek naqshli dizayndagi diplom ishi yordamchisi.
+Tekin, ro'yxatdan o'tishsiz ishlaydigan, o'zbek naqshli dizayndagi diplom ishi va taqdimot yordamchisi.
+Bosh sahifada ikkita bo'lim bor: **📘 Diplom ishi** (`#diplom`) va **📊 Taqdimot** (`#taqdimot`).
 
 ## Imkoniyatlar
 
@@ -14,6 +15,14 @@ Tekin, ro'yxatdan o'tishsiz ishlaydigan, o'zbek naqshli dizayndagi diplom ishi y
 - **Yuklab olish:** haqiqiy Word (.docx) — A4, GOST hoshiyalar, sahifa raqamlari, diagrammalar rasm sifatida; eski .doc va PDF
 - **AI:** tekin (Pollinations) yoki o'z kalitingiz (OpenAI, Gemini, Claude) — kalit faqat brauzerda saqlanadi
 
+## Taqdimot
+
+- Mavzu, slaydlar soni (6–15), maqsad (himoya, seminar, konferensiya), til va 4 xil dizayn
+- **Diplom ishidan olish:** mavzu, ism, reja va diplom xulosasi taqdimotga avtomatik o'tadi
+- Har bir slayd: sarlavha, 3–5 punkt va ma'ruzachi izohi; titul va «rahmat» slaydlari avtomatik
+- Slaydni o'zida tahrirlash, qayta yozish (↻), o'chirish, tartibini o'zgartirish, yangi slayd qo'shish
+- **Yuklab olish:** PowerPoint (.pptx, izohlar bilan) va PDF
+
 ## Tuzilma
 
 ```
@@ -23,7 +32,9 @@ js/util.js        yordamchi funksiyalar, til matnlari
 js/ai.js          AI xizmatlari
 js/doc.js         reja, titul, jadval va diagrammalar
 js/export.js      .docx / .doc eksport
-js/app.js         qadamlar, yozish jarayoni, saqlash
+js/app.js         diplom ishi: qadamlar, yozish, saqlash
+js/slides.js      taqdimot: slaydlar, .pptx va PDF
+js/router.js      bosh sahifa va bo'limlar orasida o'tish
 ```
 
 Hech qanday yig'ish (build) kerak emas: fayllarni istalgan statik hostingga (GitHub Pages, Netlify) joylang.
