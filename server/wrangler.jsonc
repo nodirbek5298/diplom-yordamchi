@@ -2,5 +2,8 @@
   "name": "bitiruv",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }]
+  "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.txt"], "fallthrough": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "bitiruv-db", "database_id": "5514803d-aec6-421b-a7f1-7b671d446810" }],
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true }
 }
