@@ -64,9 +64,9 @@ async function ensureHook(env, origin) {
   const r = await tg(env, 'setWebhook', { url: origin + '/api/tg/hook', secret_token: await hookSecret(env), allowed_updates: ['message'] });
   if (r.ok) { await kvSet(env, 'hook', origin); await kvSet(env, 'origin', origin); }
 }
-async function onTelegram(req, env) {
+async function onTelegram(req, env, u) {
   if (req.headers.get('x-telegram-bot-api-secret-token') !== await hookSecret(env)) return new Response('no', { status: 403 });
-  const u = await req.json().catch(() => ({})), m = u.message;
+  const m = u.message;
   if (!m || !m.from || !m.text) return new Response('ok');
   const origin = (await kvGet(env, 'origin')) || '';
   const from = m.from, chat = m.chat.id, name = [from.first_name, from.last_name].filter(Boolean).join(' ');
@@ -215,7 +215,8 @@ async function api(req, env, url, ctx) {
   const p = url.pathname, M = req.method, origin = url.origin;
   const body = M === 'POST' ? await req.json().catch(() => ({})) : {};
 
-  if (p === '/api/tg/hook') return onTelegram(req, env);
+  if (p === '/api/tg/hook') return onTelegram(req, env, body);
+  if (p === '/api/tg/info') { const r = await tg(env, 'getWebhookInfo', {}); const x = r.result || {}; return json({ ok: r.ok, url: x.url, pending: x.pending_update_count, err: x.last_error_message, errAt: x.last_error_date, ip: x.ip_address }); }
   if (p === '/api/config') { const off = JSON.parse((await kvGet(env, 'off')) || '{}'); return json({ bot: BOT, pay: PAY, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, planOn(env, k) && !off[k]])) }); }
 
   if (p === '/api/auth/start' && M === 'POST') {
