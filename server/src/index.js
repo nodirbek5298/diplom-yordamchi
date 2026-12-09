@@ -179,12 +179,14 @@ async function work(env, id, budget) {
       const o = { ...row, params: JSON.parse(row.params || '{}'), adds: JSON.parse(row.adds || '[]'), outline: JSON.parse(row.outline || '[]'), pages: JSON.parse(row.params || '{}').bet };
       const parts = JSON.parse(row.parts || '[]');
       if (o.step >= o.outline.length) {
-        await env.DB.prepare("UPDATE orders SET status='done', done_at=?, lock_until=0 WHERE id=?").bind(now(), id).run();
+        const fin = await env.DB.prepare("UPDATE orders SET status='done', done_at=?, lock_until=0 WHERE id=? AND status='writing'").bind(now(), id).run();
+        if (!fin.meta.changes) return 'stopped';
         const u = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(o.user_id).first();
         const origin = (await kvGet(env, 'origin')) || '';
         if (u && u.notify && env.TG_TOKEN) await tg(env, 'sendMessage', { chat_id: u.tg_id, text: `🎉 «${o.topic.slice(0, 80)}» — ${TYPES[o.type].name.toLowerCase()}ingiz tayyor!\n\nFayllarni kabinetdan yuklab oling. Topshirishdan oldin matnni o'qib chiqing va manbalarni tekshiring.`, reply_markup: { inline_keyboard: [[{ text: '📂 Kabinetni ochish', url: origin + '/?o=' + id }]] } });
         return 'done';
       }
+      if (row.status !== 'writing') return 'stopped';
       const lang = LANGS[o.params.til] || LANGS["O'zbek"], it = o.outline[o.step];
       const r = await ai(env, o.plan, SYS(lang), promptOf(o, o.step, parts), it.k === 'slides' || it.k === 'slayd' ? 6000 : 8192);
       let text = r.text;
@@ -251,7 +253,8 @@ async function api(req, env, url, ctx) {
       const codes = (await env.DB.prepare('SELECT * FROM codes ORDER BY created DESC LIMIT 60').all()).results;
       const users = (await env.DB.prepare('SELECT COUNT(*) n FROM users').first()).n;
       const off = JSON.parse((await kvGet(env, 'off')) || '{}');
-      return json({ orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
+      const from = +(await kvGet(env, 'statsFrom') || 0);
+      return json({ from, orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
     }
     if (p === '/api/admin/code' && M === 'POST') {
       const c = 'BTR-' + code(4);
@@ -260,6 +263,25 @@ async function api(req, env, url, ctx) {
     }
     if (p === '/api/admin/plan' && M === 'POST') {
       const off = JSON.parse((await kvGet(env, 'off')) || '{}'); off[body.plan] = !body.on; await kvSet(env, 'off', JSON.stringify(off));
+      return json({ ok: true });
+    }
+    if (p === '/api/admin/reset' && M === 'POST') { await kvSet(env, 'statsFrom', now()); return json({ ok: true }); }
+    if (p === '/api/admin/order' && M === 'POST') {
+      const id = String(body.id || ''), a = body.act;
+      const q = {
+        pause: "UPDATE orders SET status='paused' WHERE id=? AND status='writing'",
+        resume: "UPDATE orders SET status='writing', err=NULL, lock_until=0 WHERE id=? AND status='paused'",
+        cancel: "UPDATE orders SET status='cancelled', lock_until=0 WHERE id=? AND status IN ('new','writing','paused')",
+        restart: "UPDATE orders SET status='writing', step=0, parts='[]', err=NULL, lock_until=0, done_at=NULL WHERE id=? AND status IN ('writing','paused','cancelled','done') AND paid_at IS NOT NULL",
+        delete: "DELETE FROM orders WHERE id=?"
+      }[a];
+      if (!q) return json({ error: "Noto'g'ri amal" }, 400);
+      const r = await env.DB.prepare(q).bind(id).run();
+      if (!r.meta.changes) return json({ error: "Bu holatda bajarib bo'lmaydi" }, 400);
+      if (a === 'cancel' || a === 'pause') {
+        const o = await env.DB.prepare('SELECT o.topic, u.tg_id, u.notify FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?').bind(id).first();
+        if (o && o.notify && env.TG_TOKEN) await tg(env, 'sendMessage', { chat_id: o.tg_id, text: a === 'cancel' ? `«${o.topic.slice(0, 80)}» buyurtmangiz bekor qilindi. Savollar bo'lsa: ${PAY.tg}` : `«${o.topic.slice(0, 80)}» buyurtmangiz vaqtincha to'xtatildi. Tez orada davom ettiriladi.` });
+      }
       return json({ ok: true });
     }
     if (p === '/api/admin/retry' && M === 'POST') {
