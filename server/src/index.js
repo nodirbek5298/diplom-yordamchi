@@ -145,9 +145,10 @@ async function onTelegram(req, env, u) {
     return new Response('ok');
   }
   const at = (m.text.match(/^\/start\s+admin_([A-Za-z0-9_-]{10,64})/) || [])[1];
-  if (at) {
-    const [tok, exp] = String((await kvGet(env, 'adminLink')) || '').split('.');
-    if (tok && same(tok, at) && +exp > now()) {
+  const ac = (m.text.trim().toUpperCase().match(/^ADM-[A-Z0-9]{6}$/) || [])[0];
+  if (at || ac) {
+    const [tok, exp, cd] = String((await kvGet(env, 'adminLink')) || '').split('.');
+    if (tok && (at ? same(tok, at) : same(cd || '', ac)) && +exp > now()) {
       await kvSet(env, 'adminChat', String(chat)); await kvDel(env, 'adminLink');
       await tg(env, 'sendMessage', { chat_id: chat, text: "✅ Admin xabarlari shu chatga ulandi.\n\nEndi yangi buyurtmalar, to'lov cheklari (tasdiqlash tugmalari bilan), tayyor ishlar va xatolar haqida shu yerga xabar keladi." });
     } else await tg(env, 'sendMessage', { chat_id: chat, text: "⏳ Ulash havolasi eskirgan. Admin panelda «Telegramni ulash» ni qayta bosing." });
@@ -399,10 +400,10 @@ async function api(req, env, url, ctx) {
       return json({ ok: true });
     }
     if (p === '/api/admin/tglink' && M === 'POST') {
-      const t = rnd(24).replace(/\./g, '');
-      await kvSet(env, 'adminLink', t + '.' + (now() + 15 * 60000));
+      const t = rnd(24).replace(/\./g, ''), cd = 'ADM-' + code(6);
+      await kvSet(env, 'adminLink', t + '.' + (now() + 15 * 60000) + '.' + cd);
       ctx.waitUntil(ensureHook(env, origin));
-      return json({ link: `https://t.me/${BOT}?start=admin_${t}` });
+      return json({ link: `https://t.me/${BOT}?start=admin_${t}`, code: cd, bot: BOT });
     }
     if (p === '/api/admin/tgoff' && M === 'POST') { await kvDel(env, 'adminChat'); return json({ ok: true }); }
     if (p === '/api/admin/promo' && M === 'POST') {
