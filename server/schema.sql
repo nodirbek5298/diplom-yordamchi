@@ -7,7 +7,9 @@ CREATE TABLE IF NOT EXISTS users (
   notify INTEGER DEFAULT 1,
   created INTEGER,
   last_seen INTEGER,      -- oxirgi faollik (bot yoki sayt)
-  site INTEGER DEFAULT 0  -- 1 = saytga (kabinetga) kirgan, 0 = faqat botda /start bosgan
+  site INTEGER DEFAULT 0, -- 1 = saytga (kabinetga) kirgan, 0 = faqat botda /start bosgan
+  nomail INTEGER DEFAULT 0, -- 1 = /stop bosgan (rassilka yuborilmaydi)
+  blocked INTEGER DEFAULT 0 -- 1 = botni bloklagan
 );
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER, exp INTEGER);
 CREATE TABLE IF NOT EXISTS logins (token TEXT PRIMARY KEY, user_id INTEGER, exp INTEGER);
@@ -24,9 +26,15 @@ CREATE TABLE IF NOT EXISTS orders (
   lock_until INTEGER DEFAULT 0,
   err TEXT,
   cost REAL DEFAULT 0,
-  created INTEGER, paid_at INTEGER, done_at INTEGER
+  created INTEGER, paid_at INTEGER, done_at INTEGER,
+  receipt_at INTEGER,     -- mijoz botga chek yuborgan vaqt
+  redo INTEGER DEFAULT -1, -- qayta yozilayotgan qism raqami (-1 = yo'q)
+  redos INTEGER DEFAULT 0  -- bepul qayta yozishlar soni
 );
 CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS orders_status ON orders(status);
 CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, used INTEGER DEFAULT 0, order_id TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS promos (code TEXT PRIMARY KEY, pct INTEGER, until INTEGER DEFAULT 0, max_uses INTEGER DEFAULT 0, used INTEGER DEFAULT 0, active INTEGER DEFAULT 1, created INTEGER);
+CREATE TABLE IF NOT EXISTS casts (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT, target TEXT, created INTEGER, total INTEGER, last_id INTEGER DEFAULT 0, sent INTEGER DEFAULT 0, failed INTEGER DEFAULT 0, done INTEGER DEFAULT 0, lock_until INTEGER DEFAULT 0);
+INSERT OR IGNORE INTO promos(code,pct,created) VALUES('TALABA10',10,0),('DOST10',10,0);

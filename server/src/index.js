@@ -23,18 +23,18 @@ const PLANS = {
   pre: { name: 'Premium', ai: 'openai', price: 119000 }
 };
 const ADDS = { slayd: { name: 'Taqdimot (slaydlar)', price: 25000 }, nutq: { name: 'Himoya nutqi', price: 15000 }, savol: { name: 'Komissiya savollari', price: 15000 } };
-const PROMOS = { TALABA10: .1, DOST10: .1 };
+const REDO_MAX = 2;
 const LANGS = { "O'zbek": "o'zbek tilida (lotin yozuvida)", 'Ўзбек (кирилл)': "o'zbek tilida, kirill yozuvida", Rus: 'rus tilida', Ingliz: 'ingliz tilida' };
 const r1k = n => Math.round(n / 1000) * 1000;
 
-function bill(o) {
+function bill(o, pct = 0) {
   const t = TYPES[o.type], p = PLANS[o.plan];
   const base = Math.max(9000, r1k(p.price * t.k));
   const ad = (o.adds || []).filter(a => ADDS[a] && (t.slides ? a !== 'slayd' : (t.defense || a === 'slayd')));
   const adSum = ad.reduce((s, a) => s + ADDS[a].price, 0);
   const pack = t.defense && ad.length === 3 ? r1k(adSum * .2) : 0;
-  const promo = PROMOS[o.promo] ? r1k((base + adSum - pack) * PROMOS[o.promo]) : 0;
-  return { base, ad, adSum, pack, promo, total: base + adSum - pack - promo };
+  const promo = pct ? r1k((base + adSum - pack) * pct / 100) : 0;
+  return { base, ad, adSum, pack, promo, code: pct ? o.promo : undefined, total: base + adSum - pack - promo };
 }
 
 /* ---------- Yordamchilar ---------- */
@@ -51,23 +51,85 @@ async function hmac(key, msg) {
 }
 const same = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 const kvGet = async (env, k) => (await env.DB.prepare('SELECT v FROM kv WHERE k=?').bind(k).first())?.v;
+const kvDel = (env, k) => env.DB.prepare('DELETE FROM kv WHERE k=?').bind(k).run();
+const fmtSom = n => Math.round(n).toLocaleString('ru-RU').replace(/[\s,]/g, ' ') + " so'm";
+const who = u => u ? (u.tg_user ? '@' + u.tg_user : u.tg_name || 'mijoz') : 'mijoz';
+const promoOf = (env, c) => c ? env.DB.prepare('SELECT * FROM promos WHERE code=? AND active=1 AND (until=0 OR until>?) AND (max_uses=0 OR used<max_uses)').bind(c, now()).first() : null;
+const usePromo = (env, b) => { const c = JSON.parse(b || '{}').code; return c ? env.DB.prepare('UPDATE promos SET used=used+1 WHERE code=?').bind(c).run() : null; };
 const kvSet = (env, k, v) => env.DB.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind(k, String(v)).run();
 
 /* ---------- Telegram ---------- */
 async function tg(env, method, body) {
-  const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  return r.json().catch(() => ({}));
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return await r.json().catch(() => ({}));
+  } catch (e) { return { ok: false, description: String(e.message || e) }; }
 }
 const hookSecret = env => sha('hook:' + env.TG_TOKEN).then(h => h.slice(0, 40));
 async function ensureHook(env, origin) {
-  if ((await kvGet(env, 'hook')) === origin) return;
-  const r = await tg(env, 'setWebhook', { url: origin + '/api/tg/hook', secret_token: await hookSecret(env), allowed_updates: ['message'] });
-  if (r.ok) { await kvSet(env, 'hook', origin); await kvSet(env, 'origin', origin); }
+  if ((await kvGet(env, 'hook')) === origin + '#2') return;
+  const r = await tg(env, 'setWebhook', { url: origin + '/api/tg/hook', secret_token: await hookSecret(env), allowed_updates: ['message', 'callback_query'] });
+  if (r.ok) { await kvSet(env, 'hook', origin + '#2'); await kvSet(env, 'origin', origin); }
+}
+/* Admin Telegram'iga xabar (admin paneldagi «Telegramni ulash» orqali bog'langan chat) */
+async function notifyAdmin(env, text, extra = {}) {
+  const c = await kvGet(env, 'adminChat');
+  if (c && env.TG_TOKEN) return tg(env, 'sendMessage', { chat_id: c, text, ...extra }).catch(() => null);
+}
+/* To'lovni tasdiqlash: chek (bot tugmasi) yoki admin panel orqali */
+async function approve(env, id, how) {
+  const r = await env.DB.prepare("UPDATE orders SET status='writing', paid_at=?, code=COALESCE(code,?), lock_until=0 WHERE id=? AND status='new'").bind(now(), how, id).run();
+  if (!r.meta.changes) return false;
+  const o = await env.DB.prepare('SELECT o.topic, o.bill, u.tg_id FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?').bind(id).first();
+  await usePromo(env, o?.bill);
+  const origin = (await kvGet(env, 'origin')) || '';
+  if (o && env.TG_TOKEN) await tg(env, 'sendMessage', { chat_id: o.tg_id, text: `✅ To'lov tasdiqlandi! «${o.topic.slice(0, 80)}» yozilmoqda.\n\nTayyor bo'lganda shu yerga xabar keladi.`, reply_markup: { inline_keyboard: [[{ text: "📂 Jarayonni ko'rish", url: origin + '/?o=' + id }]] } });
+  return true;
+}
+async function onReceipt(env, m, tgId, chat) {
+  const say = text => tg(env, 'sendMessage', { chat_id: chat, text });
+  const u = await env.DB.prepare('SELECT * FROM users WHERE tg_id=?').bind(tgId).first();
+  const aw = await kvGet(env, 'await:' + tgId);
+  let o = aw ? await env.DB.prepare("SELECT * FROM orders WHERE id=? AND status='new'").bind(aw).first() : null;
+  if (!o && u) o = await env.DB.prepare("SELECT * FROM orders WHERE user_id=? AND status='new' ORDER BY created DESC LIMIT 1").bind(u.id).first();
+  if (!o) { await say("To'lanmagan buyurtma topilmadi. Avval saytda buyurtma bering, so'ng to'lov sahifasida «Chekni botga yuborish» tugmasini bosing."); return new Response('ok'); }
+  const admin = await kvGet(env, 'adminChat');
+  const cap = `🧾 Yangi chek\nBuyurtma: ${o.id}\n${TYPES[o.type]?.name || o.type} · ${PLANS[o.plan]?.name || o.plan}\n«${o.topic.slice(0, 150)}»\nSumma: ${fmtSom(o.price)}\nMijoz: ${who(u || { tg_user: m.from.username, tg_name: m.from.first_name })}`;
+  const kb = { inline_keyboard: [[{ text: '✅ Tasdiqlash', callback_data: 'ok:' + o.id }, { text: '❌ Rad etish', callback_data: 'no:' + o.id }]] };
+  const r = !admin ? {} : m.photo ? await tg(env, 'sendPhoto', { chat_id: admin, photo: m.photo[m.photo.length - 1].file_id, caption: cap, reply_markup: kb })
+    : await tg(env, 'sendDocument', { chat_id: admin, document: m.document.file_id, caption: cap, reply_markup: kb });
+  if (!r.ok) { await say(`Chekni ${PAY.tg} ga yuboring — u to'lovni tasdiqlaydi.`); return new Response('ok'); }
+  await env.DB.prepare('UPDATE orders SET receipt_at=? WHERE id=?').bind(now(), o.id).run();
+  await kvDel(env, 'await:' + tgId);
+  await say(`✅ Chek qabul qilindi (buyurtma ${o.id}).\n\nTekshirilgach (odatda 5–30 daqiqa) yozish avtomatik boshlanadi va shu yerga xabar keladi.`);
+  return new Response('ok');
+}
+async function onCallback(env, q) {
+  const admin = await kvGet(env, 'adminChat'), [a, id] = String(q.data || '').split(':');
+  let note = "Ruxsat yo'q";
+  if (admin && String(q.from.id) === admin) {
+    if (a === 'ok') note = await approve(env, id, 'CHEK') ? '✅ Tasdiqlandi — yozish boshlandi' : "Bu buyurtma allaqachon ko'rib chiqilgan";
+    else if (a === 'no') {
+      const r = await env.DB.prepare("UPDATE orders SET receipt_at=NULL WHERE id=? AND status='new'").bind(id).run();
+      if (r.meta.changes) {
+        const o = await env.DB.prepare('SELECT o.topic, u.tg_id FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?').bind(id).first();
+        if (o) await tg(env, 'sendMessage', { chat_id: o.tg_id, text: `❌ «${o.topic.slice(0, 80)}» buyurtmasi uchun chek tasdiqlanmadi.\n\nSumma va kartani tekshiring yoki ${PAY.tg} ga yozing.` });
+        note = '❌ Rad etildi — mijozga xabar yuborildi';
+      } else note = "Bu buyurtma allaqachon ko'rib chiqilgan";
+    }
+    if (q.message) await tg(env, 'editMessageCaption', { chat_id: q.message.chat.id, message_id: q.message.message_id, caption: (q.message.caption || '') + '\n\n' + note });
+  }
+  await tg(env, 'answerCallbackQuery', { callback_query_id: q.id, text: note });
+  return new Response('ok');
 }
 async function onTelegram(req, env, u) {
   if (req.headers.get('x-telegram-bot-api-secret-token') !== await hookSecret(env)) return new Response('no', { status: 403 });
+  if (u.callback_query) return onCallback(env, u.callback_query);
   const m = u.message;
-  if (!m || !m.from || !m.text) return new Response('ok');
+  if (!m || !m.from) return new Response('ok');
+  const tgId = String(m.from.id);
+  if (m.photo || m.document) return onReceipt(env, m, tgId, m.chat.id);
+  if (!m.text) return new Response('ok');
   const origin = (await kvGet(env, 'origin')) || '';
   const from = m.from, chat = m.chat.id, name = [from.first_name, from.last_name].filter(Boolean).join(' ');
   const go = { inline_keyboard: [[{ text: '🌐 Saytga qaytish', url: origin || 'https://t.me/' + BOT }]] };
@@ -82,11 +144,35 @@ async function onTelegram(req, env, u) {
     await tg(env, 'sendMessage', { chat_id: chat, text: `✅ ${name || 'Xush kelibsiz'}, saytga kirdingiz!\n\nSaytga qayting — kabinetingiz ochildi. Ishingiz tayyor bo'lganda shu yerga xabar keladi.`, reply_markup: go });
     return new Response('ok');
   }
-  if (/^\/start/.test(m.text)) {
-    await env.DB.prepare('INSERT INTO users(tg_id,tg_name,tg_user,created,last_seen,site) VALUES(?,?,?,?,?,0) ON CONFLICT(tg_id) DO UPDATE SET tg_name=excluded.tg_name, tg_user=excluded.tg_user, last_seen=excluded.last_seen')
-      .bind(String(from.id), name, from.username || '', now(), now()).run();
-    await tg(env, 'sendMessage', { chat_id: chat, text: "Assalomu alaykum! 👋\n\nBitiruv — diplom, kurs ishi, referat va taqdimotlarni AI yordamida tayyorlaymiz.\n\n• Saytda «Telegram orqali kirish» ni bossangiz, shu bot orqali kabinetga kirasiz.\n• Ishingiz tayyor bo'lganda shu yerga xabar keladi.", reply_markup: go });
+  const at = (m.text.match(/^\/start\s+admin_([A-Za-z0-9_-]{10,64})/) || [])[1];
+  if (at) {
+    const [tok, exp] = String((await kvGet(env, 'adminLink')) || '').split('.');
+    if (tok && same(tok, at) && +exp > now()) {
+      await kvSet(env, 'adminChat', String(chat)); await kvDel(env, 'adminLink');
+      await tg(env, 'sendMessage', { chat_id: chat, text: "✅ Admin xabarlari shu chatga ulandi.\n\nEndi yangi buyurtmalar, to'lov cheklari (tasdiqlash tugmalari bilan), tayyor ishlar va xatolar haqida shu yerga xabar keladi." });
+    } else await tg(env, 'sendMessage', { chat_id: chat, text: "⏳ Ulash havolasi eskirgan. Admin panelda «Telegramni ulash» ni qayta bosing." });
+    return new Response('ok');
   }
+  if (/^\/(start|stop)/.test(m.text))
+    await env.DB.prepare('INSERT INTO users(tg_id,tg_name,tg_user,created,last_seen,site) VALUES(?,?,?,?,?,0) ON CONFLICT(tg_id) DO UPDATE SET tg_name=excluded.tg_name, tg_user=excluded.tg_user, last_seen=excluded.last_seen, blocked=0')
+      .bind(tgId, name, from.username || '', now(), now()).run();
+  const pid = (m.text.match(/^\/start\s+pay_(B[A-Z0-9]{7})/) || [])[1];
+  if (pid) {
+    const o = await env.DB.prepare('SELECT id, topic, price, status FROM orders WHERE id=?').bind(pid).first();
+    if (!o || o.status !== 'new') { await tg(env, 'sendMessage', { chat_id: chat, text: o ? `Buyurtma ${pid} to'lov kutmayapti — holatini saytdagi kabinetda ko'ring.` : 'Buyurtma topilmadi.', reply_markup: go }); return new Response('ok'); }
+    await kvSet(env, 'await:' + tgId, pid);
+    await tg(env, 'sendMessage', { chat_id: chat, text: `💳 Buyurtma ${o.id}\n«${o.topic.slice(0, 100)}»\nSumma: ${fmtSom(o.price)}\n\n1) Shu kartaga o'tkazing:\n${PAY.card}\n${PAY.owner}\n\n2) To'lov chekini (skrinshot) shu chatga rasm qilib yuboring.\n\nTekshirilgach yozish avtomatik boshlanadi.` });
+    return new Response('ok');
+  }
+  if (/^\/stop/.test(m.text)) {
+    await env.DB.prepare('UPDATE users SET nomail=1 WHERE tg_id=?').bind(tgId).run();
+    await tg(env, 'sendMessage', { chat_id: chat, text: "🔕 Yangiliklar va chegirmalar haqidagi xabarlar o'chirildi. Buyurtmangiz haqidagi xabarlar kelaveradi.\n\nQayta yoqish: /start" });
+    return new Response('ok');
+  }
+  if (/^\/start/.test(m.text)) {
+    await env.DB.prepare('UPDATE users SET nomail=0 WHERE tg_id=?').bind(tgId).run();
+    await tg(env, 'sendMessage', { chat_id: chat, text: "Assalomu alaykum! 👋\n\nBitiruv — diplom, kurs ishi, referat va taqdimotlarni AI yordamida tayyorlaymiz.\n\n• Saytda «Telegram orqali kirish» ni bossangiz, shu bot orqali kabinetga kirasiz.\n• Ishingiz tayyor bo'lganda shu yerga xabar keladi.", reply_markup: go });
+  } else if (await kvGet(env, 'await:' + tgId)) await tg(env, 'sendMessage', { chat_id: chat, text: "To'lov chekini rasm (skrinshot) yoki fayl ko'rinishida yuboring." });
   return new Response('ok');
 }
 
@@ -171,6 +257,35 @@ function promptOf(o, i, parts) {
   return head + (body ? `\nIsh mazmuni:\n${body}\n` : '') + `\n${n} ta slayddan iborat taqdimot tuz. Faqat JSON qaytar, boshqa hech narsa yozma: [{"t":"slayd sarlavhasi","b":["3–5 ta qisqa punkt"],"n":"${sl.notes === "Yo'q" ? '' : 'shu slayd uchun 2–3 jumlali nutq izohi'}"}]. 1-slayd — mavzu nomi (b ichida talaba va rahbar o'rni), ikkinchisi — reja, oxirgisi — «E'tiboringiz uchun rahmat!»${sl.ref === "Yo'q" ? '' : ", undan oldingisi — asosiy manbalar"}. Raqamli ma'lumotlarni ham qo'sh.`;
 }
 
+const maxTok = it => it.k === 'slides' || it.k === 'slayd' ? 6000 : 8192;
+function clean(it, text) {
+  if (it.k === 'slides' || it.k === 'slayd') {
+    const m = text.replace(/```json|```/g, '').match(/\[[\s\S]*\]/);
+    try { return JSON.parse(m[0]); } catch { throw new Error('slaydlar JSON emas'); }
+  }
+  return text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,2}(?!#)\s*/gm, '## ').replace(/^#{3,}\s*/gm, '## ').replace(/^\*\s+/gm, '— ');
+}
+
+/* ---------- Ommaviy xabar (rassilka): har chaqiruvda 20 tadan ---------- */
+const CAST = { all: '1=1', bot: 'u.site=0', site: 'u.site=1', noorder: 'NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id=u.id)', paid: 'EXISTS (SELECT 1 FROM orders o WHERE o.user_id=u.id AND o.paid_at IS NOT NULL)' };
+const castWhere = t => `u.nomail=0 AND u.blocked=0 AND u.tg_id NOT LIKE 'test%' AND ${CAST[t] || CAST.all}`;
+async function castTick(env) {
+  const c = await env.DB.prepare('SELECT * FROM casts WHERE done=0 ORDER BY id LIMIT 1').first();
+  if (!c || !env.TG_TOKEN) return;
+  const lk = await env.DB.prepare('UPDATE casts SET lock_until=? WHERE id=? AND lock_until<?').bind(now() + 55000, c.id, now()).run();
+  if (!lk.meta.changes) return;
+  const rows = (await env.DB.prepare(`SELECT u.id, u.tg_id FROM users u WHERE u.id>? AND ${castWhere(c.target)} ORDER BY u.id LIMIT 20`).bind(c.last_id).all()).results;
+  const origin = (await kvGet(env, 'origin')) || '', kb = origin ? { inline_keyboard: [[{ text: "🌐 Saytga o'tish", url: origin }]] } : undefined;
+  let ok = 0, last = c.last_id; const blocked = [];
+  for (const r of rows) {
+    const j = await tg(env, 'sendMessage', { chat_id: r.tg_id, text: c.text + "\n\n— Bunday xabarlar kerak bo'lmasa: /stop", reply_markup: kb }).catch(() => ({}));
+    if (j.ok) ok++; else if (j.error_code === 403) blocked.push(r.id);
+    last = r.id; await new Promise(z => setTimeout(z, 50));
+  }
+  if (blocked.length) await env.DB.prepare(`UPDATE users SET blocked=1 WHERE id IN (${blocked.map(() => '?').join(',')})`).bind(...blocked).run();
+  await env.DB.prepare('UPDATE casts SET last_id=?, sent=sent+?, failed=failed+?, done=?, lock_until=0 WHERE id=?').bind(last, ok, rows.length - ok, rows.length < 20 ? 1 : 0, c.id).run();
+}
+
 async function work(env, id, budget) {
   const t0 = now();
   const lock = await env.DB.prepare("UPDATE orders SET lock_until=? WHERE id=? AND status='writing' AND lock_until<?").bind(t0 + 200000, id, t0).run();
@@ -178,30 +293,37 @@ async function work(env, id, budget) {
   try {
     for (let first = true; first || now() - t0 < budget; first = false) {
       const row = await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(id).first();
+      if (!row || row.status !== 'writing') return 'stopped';
       const o = { ...row, params: JSON.parse(row.params || '{}'), adds: JSON.parse(row.adds || '[]'), outline: JSON.parse(row.outline || '[]'), pages: JSON.parse(row.params || '{}').bet };
       const parts = JSON.parse(row.parts || '[]');
+      const lang = LANGS[o.params.til] || LANGS["O'zbek"];
+      if ((row.redo ?? -1) >= 0) {
+        const i = row.redo, it = o.outline[i];
+        const r = await ai(env, o.plan, SYS(lang), promptOf(o, i, parts) + "\n\nMuhim: bu qismni qaytadan yoz — avvalgi variantdan farqli, yanada mazmunli va aniq bo'lsin.", maxTok(it));
+        parts[i] = clean(it, r.text);
+        await env.DB.prepare("UPDATE orders SET parts=?, cost=cost+?, err=NULL, redo=-1, status='done', lock_until=0 WHERE id=? AND status='writing'").bind(JSON.stringify(parts), r.cost, id).run();
+        return 'done';
+      }
       if (o.step >= o.outline.length) {
         const fin = await env.DB.prepare("UPDATE orders SET status='done', done_at=?, lock_until=0 WHERE id=? AND status='writing'").bind(now(), id).run();
         if (!fin.meta.changes) return 'stopped';
         const u = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(o.user_id).first();
         const origin = (await kvGet(env, 'origin')) || '';
+        await notifyAdmin(env, `✅ Tayyor: ${id} · ${TYPES[o.type].name}\n«${o.topic.slice(0, 100)}»\nMijoz: ${who(u)} · AI xarajati: $${(+o.cost || 0).toFixed(3)}`);
         if (u && u.notify && env.TG_TOKEN) await tg(env, 'sendMessage', { chat_id: u.tg_id, text: `🎉 «${o.topic.slice(0, 80)}» — ${TYPES[o.type].name.toLowerCase()}ingiz tayyor!\n\nFayllarni kabinetdan yuklab oling. Topshirishdan oldin matnni o'qib chiqing va manbalarni tekshiring.`, reply_markup: { inline_keyboard: [[{ text: '📂 Kabinetni ochish', url: origin + '/?o=' + id }]] } });
         return 'done';
       }
-      if (row.status !== 'writing') return 'stopped';
-      const lang = LANGS[o.params.til] || LANGS["O'zbek"], it = o.outline[o.step];
-      const r = await ai(env, o.plan, SYS(lang), promptOf(o, o.step, parts), it.k === 'slides' || it.k === 'slayd' ? 6000 : 8192);
-      let text = r.text;
-      if (it.k === 'slides' || it.k === 'slayd') {
-        const m = text.replace(/```json|```/g, '').match(/\[[\s\S]*\]/);
-        try { text = JSON.parse(m[0]); } catch { throw new Error('slaydlar JSON emas'); }
-      } else text = text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,2}(?!#)\s*/gm, '## ').replace(/^#{3,}\s*/gm, '## ').replace(/^\*\s+/gm, '— ');
-      parts[o.step] = text;
+      const it = o.outline[o.step];
+      const r = await ai(env, o.plan, SYS(lang), promptOf(o, o.step, parts), maxTok(it));
+      parts[o.step] = clean(it, r.text);
       await env.DB.prepare('UPDATE orders SET parts=?, step=step+1, cost=cost+?, err=NULL, lock_until=? WHERE id=?').bind(JSON.stringify(parts), r.cost, now() + 200000, id).run();
     }
     return 'more';
   } catch (e) {
-    await env.DB.prepare('UPDATE orders SET err=? WHERE id=?').bind(String(e.message || e).slice(0, 300), id).run();
+    const msg = String(e.message || e).slice(0, 300);
+    await env.DB.prepare('UPDATE orders SET err=? WHERE id=?').bind(msg, id).run();
+    const k = 'errNote:' + id;
+    if (now() - +((await kvGet(env, k)) || 0) > 30 * 60000) { await kvSet(env, k, now()); await notifyAdmin(env, `⚠️ AI xatosi: buyurtma ${id}\n${msg.slice(0, 200)}\n\nTizim o'zi qayta urinadi. Uzoq davom etsa — admin paneldagi «Qayta» tugmasi.`); }
     return 'error';
   } finally {
     await env.DB.prepare('UPDATE orders SET lock_until=0 WHERE id=? AND status=?').bind(id, 'writing').run();
@@ -209,7 +331,7 @@ async function work(env, id, budget) {
 }
 
 const pub = (o, full) => {
-  const out = { id: o.id, type: o.type, typeName: TYPES[o.type]?.name, topic: o.topic, plan: o.plan, adds: JSON.parse(o.adds || '[]'), price: o.price, bill: JSON.parse(o.bill || '{}'), status: o.status, step: o.step, outline: JSON.parse(o.outline || '[]'), err: o.err, created: o.created, done_at: o.done_at, params: JSON.parse(o.params || '{}') };
+  const out = { id: o.id, type: o.type, typeName: TYPES[o.type]?.name, topic: o.topic, plan: o.plan, adds: JSON.parse(o.adds || '[]'), price: o.price, bill: JSON.parse(o.bill || '{}'), status: o.status, step: o.step, outline: JSON.parse(o.outline || '[]'), err: o.err, created: o.created, done_at: o.done_at, receipt_at: o.receipt_at, redo: o.redo ?? -1, redos: o.redos || 0, redoMax: REDO_MAX, params: JSON.parse(o.params || '{}') };
   if (full) out.parts = JSON.parse(o.parts || '[]');
   return out;
 };
@@ -223,6 +345,10 @@ async function api(req, env, url, ctx) {
   if (p === '/api/tg/info') { const r = await tg(env, 'getWebhookInfo', {}); const x = r.result || {}; return json({ ok: r.ok, url: x.url, pending: x.pending_update_count, err: x.last_error_message, errAt: x.last_error_date, ip: x.ip_address }); }
   if (p === '/api/config') { const off = JSON.parse((await kvGet(env, 'off')) || '{}'); return json({ bot: BOT, pay: PAY, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, planOn(env, k) && !off[k]])) }); }
 
+  if (p === '/api/promo') {
+    const r = await promoOf(env, String(url.searchParams.get('c') || '').trim().toUpperCase());
+    return r ? json({ code: r.code, pct: r.pct }) : json({ error: "Bunday promokod yo'q yoki muddati tugagan" }, 404);
+  }
   if (p === '/api/auth/start' && M === 'POST') {
     ctx.waitUntil(ensureHook(env, origin));
     const t = rnd(24);
@@ -257,7 +383,11 @@ async function api(req, env, url, ctx) {
       const users = people.length;
       const off = JSON.parse((await kvGet(env, 'off')) || '{}');
       const from = +(await kvGet(env, 'statsFrom') || 0);
-      return json({ from, people, orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
+      const promos = (await env.DB.prepare('SELECT * FROM promos ORDER BY created DESC').all()).results;
+      const casts = (await env.DB.prepare('SELECT id, text, target, created, total, sent, failed, done FROM casts ORDER BY id DESC LIMIT 5').all()).results;
+      const adminTg = !!(await kvGet(env, 'adminChat'));
+      ctx.waitUntil(ensureHook(env, origin));
+      return json({ from, people, promos, casts, adminTg, orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
     }
     if (p === '/api/admin/code' && M === 'POST') {
       const c = 'BTR-' + code(4);
@@ -268,14 +398,48 @@ async function api(req, env, url, ctx) {
       const off = JSON.parse((await kvGet(env, 'off')) || '{}'); off[body.plan] = !body.on; await kvSet(env, 'off', JSON.stringify(off));
       return json({ ok: true });
     }
+    if (p === '/api/admin/tglink' && M === 'POST') {
+      const t = rnd(24).replace(/\./g, '');
+      await kvSet(env, 'adminLink', t + '.' + (now() + 15 * 60000));
+      ctx.waitUntil(ensureHook(env, origin));
+      return json({ link: `https://t.me/${BOT}?start=admin_${t}` });
+    }
+    if (p === '/api/admin/tgoff' && M === 'POST') { await kvDel(env, 'adminChat'); return json({ ok: true }); }
+    if (p === '/api/admin/promo' && M === 'POST') {
+      const c = String(body.code || '').trim().toUpperCase();
+      if (body.act === 'add') {
+        if (!/^[A-Z0-9_-]{3,20}$/.test(c)) return json({ error: "Kod 3–20 ta harf/raqam bo'lsin" }, 400);
+        const pct = Math.round(+body.pct);
+        if (!(pct >= 1 && pct <= 90)) return json({ error: 'Chegirma 1–90% oralig\'ida bo\'lsin' }, 400);
+        const days = Math.max(0, +body.days || 0), max = Math.max(0, Math.round(+body.max || 0));
+        await env.DB.prepare('INSERT INTO promos(code,pct,until,max_uses,used,active,created) VALUES(?,?,?,?,0,1,?) ON CONFLICT(code) DO UPDATE SET pct=excluded.pct, until=excluded.until, max_uses=excluded.max_uses, active=1')
+          .bind(c, pct, days ? now() + days * 864e5 : 0, max, now()).run();
+      } else if (body.act === 'toggle') await env.DB.prepare('UPDATE promos SET active=1-active WHERE code=?').bind(c).run();
+      else if (body.act === 'del') await env.DB.prepare('DELETE FROM promos WHERE code=?').bind(c).run();
+      else return json({ error: "Noto'g'ri amal" }, 400);
+      return json({ ok: true });
+    }
+    if (p === '/api/admin/cast' && M === 'POST') {
+      const t = CAST[body.target] ? body.target : 'all';
+      const n = (await env.DB.prepare(`SELECT COUNT(*) n FROM users u WHERE ${castWhere(t)}`).first()).n;
+      if (body.count) return json({ n });
+      if (body.stop) { await env.DB.prepare('UPDATE casts SET done=1 WHERE done=0').run(); return json({ ok: true }); }
+      const text = String(body.text || '').trim().slice(0, 3500);
+      if (text.length < 3) return json({ error: 'Xabar matnini yozing' }, 400);
+      if (await env.DB.prepare('SELECT id FROM casts WHERE done=0').first()) return json({ error: 'Oldingi xabar hali yuborilmoqda' }, 400);
+      await env.DB.prepare('INSERT INTO casts(text,target,created,total) VALUES(?,?,?,?)').bind(text, t, now(), n).run();
+      ctx.waitUntil(castTick(env));
+      return json({ ok: true, n });
+    }
     if (p === '/api/admin/reset' && M === 'POST') { await kvSet(env, 'statsFrom', now()); return json({ ok: true }); }
     if (p === '/api/admin/order' && M === 'POST') {
       const id = String(body.id || ''), a = body.act;
+      if (a === 'approve') return await approve(env, id, 'ADMIN') ? json({ ok: true }) : json({ error: "Bu holatda bajarib bo'lmaydi" }, 400);
       const q = {
         pause: "UPDATE orders SET status='paused' WHERE id=? AND status='writing'",
         resume: "UPDATE orders SET status='writing', err=NULL, lock_until=0 WHERE id=? AND status='paused'",
         cancel: "UPDATE orders SET status='cancelled', lock_until=0 WHERE id=? AND status IN ('new','writing','paused')",
-        restart: "UPDATE orders SET status='writing', step=0, parts='[]', err=NULL, lock_until=0, done_at=NULL WHERE id=? AND status IN ('writing','paused','cancelled','done') AND paid_at IS NOT NULL",
+        restart: "UPDATE orders SET status='writing', step=0, parts='[]', err=NULL, lock_until=0, done_at=NULL, redo=-1 WHERE id=? AND status IN ('writing','paused','cancelled','done') AND paid_at IS NOT NULL",
         delete: "DELETE FROM orders WHERE id=?"
       }[a];
       if (!q) return json({ error: "Noto'g'ri amal" }, 400);
@@ -315,13 +479,16 @@ async function api(req, env, url, ctx) {
     const topic = String(body.topic || '').trim().slice(0, 300);
     if (topic.length < 5) return json({ error: 'Mavzuni kiriting' }, 400);
     const params = { bet: String(body.bet || '').slice(0, 4), til: body.til, f: body.f, src: body.src, sl: body.sl, tit: body.tit };
-    const b = bill(o), id = 'B' + code(7);
+    const pr = o.promo ? await promoOf(env, o.promo) : null;
+    if (o.promo && !pr) return json({ error: "Promokod yaroqsiz yoki muddati tugagan" }, 400);
+    const b = bill(o, pr ? pr.pct : 0), id = 'B' + code(7);
     const ol = outlineOf(o);
     await env.DB.prepare("INSERT INTO orders(id,user_id,type,topic,params,plan,adds,price,bill,status,outline,parts,created) VALUES(?,?,?,?,?,?,?,?,?,'new',?,'[]',?)")
       .bind(id, user.id, o.type, topic, JSON.stringify(params), o.plan, JSON.stringify(b.ad), b.total, JSON.stringify(b), JSON.stringify(ol), now()).run();
+    ctx.waitUntil(notifyAdmin(env, `🆕 Yangi buyurtma ${id}\n${TYPES[o.type].name} · ${PLANS[o.plan].name}\n«${topic.slice(0, 120)}»\nSumma: ${fmtSom(b.total)}${b.code ? ' (promokod ' + b.code + ')' : ''}\nMijoz: ${who(user)}\n\nTo'lov kutilmoqda.`));
     return json({ id, bill: b, pay: PAY });
   }
-  const m = p.match(/^\/api\/orders\/(B[A-Z0-9]{7})(\/pay|\/work)?$/);
+  const m = p.match(/^\/api\/orders\/(B[A-Z0-9]{7})(\/pay|\/work|\/redo)?$/);
   if (m) {
     const o = await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(m[1], user.id).first();
     if (!o) return json({ error: 'Buyurtma topilmadi' }, 404);
@@ -334,6 +501,16 @@ async function api(req, env, url, ctx) {
         return json({ error: ex ? 'Bu kod allaqachon ishlatilgan' : 'Bunday kod topilmadi' }, 400);
       }
       await env.DB.prepare("UPDATE orders SET status='writing', code=?, paid_at=? WHERE id=?").bind(c, now(), o.id).run();
+      await usePromo(env, o.bill);
+      ctx.waitUntil(notifyAdmin(env, `💳 Kod bilan to'landi: ${o.id} (${c})\n«${o.topic.slice(0, 100)}» · ${fmtSom(o.price)}\nMijoz: ${who(user)} — yozish boshlandi.`));
+      return json({ ok: true });
+    }
+    if (m[2] === '/redo' && M === 'POST') {
+      const i = Math.floor(+body.i), ol = JSON.parse(o.outline || '[]');
+      if (o.status !== 'done' || !ol[i]) return json({ error: "Bu qismni hozir qayta yozib bo'lmaydi" }, 400);
+      if ((o.redos || 0) >= REDO_MAX) return json({ error: 'Bepul qayta yozish imkoniyati tugadi' }, 400);
+      const r = await env.DB.prepare("UPDATE orders SET status='writing', redo=?, redos=redos+1, lock_until=0, err=NULL WHERE id=? AND status='done' AND redos<?").bind(i, o.id, REDO_MAX).run();
+      if (!r.meta.changes) return json({ error: "Bu qismni hozir qayta yozib bo'lmaydi" }, 400);
       return json({ ok: true });
     }
     if (m[2] === '/work' && M === 'POST') {
@@ -360,6 +537,7 @@ export default {
   },
   /* Har daqiqada: to'xtab qolgan yozishlarni davom ettiradi (mijoz sahifani yopgan bo'lsa ham) */
   async scheduled(ev, env, ctx) {
+    ctx.waitUntil(castTick(env));
     const rows = (await env.DB.prepare("SELECT id FROM orders WHERE status='writing' AND lock_until<? ORDER BY paid_at LIMIT 3").bind(now()).all()).results;
     for (const r of rows) ctx.waitUntil(work(env, r.id, 240000));
   }
