@@ -157,8 +157,11 @@ async function onTelegram(req, env, u) {
   if (/^\/(start|stop)/.test(m.text))
     await env.DB.prepare('INSERT INTO users(tg_id,tg_name,tg_user,created,last_seen,site) VALUES(?,?,?,?,?,0) ON CONFLICT(tg_id) DO UPDATE SET tg_name=excluded.tg_name, tg_user=excluded.tg_user, last_seen=excluded.last_seen, blocked=0')
       .bind(tgId, name, from.username || '', now(), now()).run();
-  const pid = (m.text.match(/^\/start\s+pay_(B[A-Z0-9]{7})/) || [])[1];
-  if (pid) {
+  const pm = m.text.match(/^\/start\s+pay(?:_(B[A-Z0-9]{7}))?\s*$/);
+  if (pm) {
+    if (!pm[1]) await new Promise(z => setTimeout(z, 1500)); // sayt buyurtmani fonda yaratayotgan bo'lishi mumkin
+    const pid = pm[1] || (await env.DB.prepare("SELECT o.id FROM orders o JOIN users u ON u.id=o.user_id WHERE u.tg_id=? AND o.status='new' ORDER BY o.created DESC LIMIT 1").bind(tgId).first())?.id;
+    if (!pid) { await tg(env, 'sendMessage', { chat_id: chat, text: "To'lanmagan buyurtmangiz topilmadi.\n\nSaytga qaysi Telegram hisob bilan kirgan bo'lsangiz, chekni o'sha hisobdan yuboring. Yoki saytdagi «Chekni botga yuborish» tugmasini qayta bosing.", reply_markup: go }); return new Response('ok'); }
     const o = await env.DB.prepare('SELECT id, topic, price, status FROM orders WHERE id=?').bind(pid).first();
     if (!o || o.status !== 'new') { await tg(env, 'sendMessage', { chat_id: chat, text: o ? `Buyurtma ${pid} to'lov kutmayapti — holatini saytdagi kabinetda ko'ring.` : 'Buyurtma topilmadi.', reply_markup: go }); return new Response('ok'); }
     await kvSet(env, 'await:' + tgId, pid);
