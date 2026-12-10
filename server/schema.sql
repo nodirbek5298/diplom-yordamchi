@@ -5,7 +5,9 @@ CREATE TABLE IF NOT EXISTS users (
   tg_name TEXT,
   tg_user TEXT,
   notify INTEGER DEFAULT 1,
-  created INTEGER
+  created INTEGER,
+  last_seen INTEGER,      -- oxirgi faollik (bot yoki sayt)
+  site INTEGER DEFAULT 0  -- 1 = saytga (kabinetga) kirgan, 0 = faqat botda /start bosgan
 );
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER, exp INTEGER);
 CREATE TABLE IF NOT EXISTS logins (token TEXT PRIMARY KEY, user_id INTEGER, exp INTEGER);

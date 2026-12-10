@@ -75,14 +75,16 @@ async function onTelegram(req, env, u) {
   if (lt) {
     const row = await env.DB.prepare('SELECT exp FROM logins WHERE token=?').bind(lt).first();
     if (!row || row.exp < now()) { await tg(env, 'sendMessage', { chat_id: chat, text: "⏳ Kirish havolasi eskirgan. Saytda «Telegram orqali kirish» tugmasini qayta bosing." }); return new Response('ok'); }
-    await env.DB.prepare('INSERT INTO users(tg_id,tg_name,tg_user,created) VALUES(?,?,?,?) ON CONFLICT(tg_id) DO UPDATE SET tg_name=excluded.tg_name, tg_user=excluded.tg_user')
-      .bind(String(from.id), name, from.username || '', now()).run();
+    await env.DB.prepare('INSERT INTO users(tg_id,tg_name,tg_user,created,last_seen,site) VALUES(?,?,?,?,?,1) ON CONFLICT(tg_id) DO UPDATE SET tg_name=excluded.tg_name, tg_user=excluded.tg_user, last_seen=excluded.last_seen, site=1')
+      .bind(String(from.id), name, from.username || '', now(), now()).run();
     const user = await env.DB.prepare('SELECT id FROM users WHERE tg_id=?').bind(String(from.id)).first();
     await env.DB.prepare('UPDATE logins SET user_id=? WHERE token=?').bind(user.id, lt).run();
     await tg(env, 'sendMessage', { chat_id: chat, text: `✅ ${name || 'Xush kelibsiz'}, saytga kirdingiz!\n\nSaytga qayting — kabinetingiz ochildi. Ishingiz tayyor bo'lganda shu yerga xabar keladi.`, reply_markup: go });
     return new Response('ok');
   }
   if (/^\/start/.test(m.text)) {
+    await env.DB.prepare('INSERT INTO users(tg_id,tg_name,tg_user,created,last_seen,site) VALUES(?,?,?,?,?,0) ON CONFLICT(tg_id) DO UPDATE SET tg_name=excluded.tg_name, tg_user=excluded.tg_user, last_seen=excluded.last_seen')
+      .bind(String(from.id), name, from.username || '', now(), now()).run();
     await tg(env, 'sendMessage', { chat_id: chat, text: "Assalomu alaykum! 👋\n\nBitiruv — diplom, kurs ishi, referat va taqdimotlarni AI yordamida tayyorlaymiz.\n\n• Saytda «Telegram orqali kirish» ni bossangiz, shu bot orqali kabinetga kirasiz.\n• Ishingiz tayyor bo'lganda shu yerga xabar keladi.", reply_markup: go });
   }
   return new Response('ok');
@@ -251,10 +253,11 @@ async function api(req, env, url, ctx) {
     if (p === '/api/admin/stats') {
       const orders = (await env.DB.prepare('SELECT o.*, u.tg_user, u.tg_name FROM orders o LEFT JOIN users u ON u.id=o.user_id ORDER BY o.created DESC LIMIT 200').all()).results;
       const codes = (await env.DB.prepare('SELECT * FROM codes ORDER BY created DESC LIMIT 60').all()).results;
-      const users = (await env.DB.prepare('SELECT COUNT(*) n FROM users').first()).n;
+      const people = (await env.DB.prepare("SELECT u.id, u.tg_name, u.tg_user, u.created, u.last_seen, u.site, COUNT(o.id) n, SUM(CASE WHEN o.paid_at IS NOT NULL THEN 1 ELSE 0 END) paid, SUM(CASE WHEN o.paid_at IS NOT NULL AND o.status!='cancelled' THEN o.price ELSE 0 END) sum FROM users u LEFT JOIN orders o ON o.user_id=u.id WHERE u.tg_id NOT LIKE 'test%' GROUP BY u.id ORDER BY COALESCE(u.last_seen,u.created) DESC LIMIT 500").all()).results;
+      const users = people.length;
       const off = JSON.parse((await kvGet(env, 'off')) || '{}');
       const from = +(await kvGet(env, 'statsFrom') || 0);
-      return json({ from, orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
+      return json({ from, people, orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
     }
     if (p === '/api/admin/code' && M === 'POST') {
       const c = 'BTR-' + code(4);
@@ -295,6 +298,7 @@ async function api(req, env, url, ctx) {
   const user = await userOf(req, env);
   if (!user) return json({ error: 'login' }, 401);
   if (p === '/api/me') {
+    ctx.waitUntil(env.DB.prepare('UPDATE users SET last_seen=?, site=1 WHERE id=?').bind(now(), user.id).run());
     if (M === 'POST' && 'notify' in body) await env.DB.prepare('UPDATE users SET notify=? WHERE id=?').bind(body.notify ? 1 : 0, user.id).run();
     const orders = (await env.DB.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 50').bind(user.id).all()).results.map(o => pub(o));
     return json({ user: { name: user.tg_name, username: user.tg_user, notify: M === 'POST' && 'notify' in body ? !!body.notify : !!user.notify }, orders });
