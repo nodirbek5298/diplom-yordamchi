@@ -6,7 +6,7 @@ import docxLib from '../public/lib/docx.txt';
 import pptxLib from '../public/lib/pptx.txt';
 
 const BOT = 'bitiruv_uz_bot';
-const PAY = { card: '9860 3501 4105 2687', owner: 'Qalandarov Nodir', tg: '@nodir691' };
+const PAY = { card: '9860 3501 4105 2687', owner: 'Qalandarov Nodir', tg: '@diplom_yoz' };
 
 /* ---------- Katalog: narxlar server tomonida hisoblanadi ---------- */
 const TYPES = {
