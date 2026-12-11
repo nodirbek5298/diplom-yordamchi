@@ -4,6 +4,7 @@
 import page from '../public/index.html';
 import docxLib from '../public/lib/docx.txt';
 import pptxLib from '../public/lib/pptx.txt';
+import Anthropic from '@anthropic-ai/sdk';
 
 const BOT = 'bitiruv_uz_bot';
 const PAY = { card: '9860 3501 4105 2687', owner: 'Qalandarov Nodir', tg: '@diplom_yoz' };
@@ -210,19 +211,38 @@ async function ai(env, plan, sys, prompt, maxTok = 8192) {
         errs.push(`${m} ${r.status} ${(j.error?.message || 'bo\'sh javob').slice(0, 90)}`);
         if (r.status === 401 || r.status === 403) break;
       } else if (prov === 'claude') {
-        const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': env.CLAUDE_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: env.CLAUDE_MODEL || 'claude-sonnet-5-5', max_tokens: maxTok, system: sys, messages: [{ role: 'user', content: prompt }] }), signal: AbortSignal.timeout(170000) });
-        const j = await r.json().catch(() => ({}));
-        const text = (j.content || []).map(x => x.text || '').join('').trim();
-        if (r.ok && text) return { text, cost: ((j.usage?.input_tokens || 0) * 3 + (j.usage?.output_tokens || 0) * 15) / 1e6 };
-        errs.push(`claude ${r.status} ${(j.error?.message || '').slice(0, 90)}`);
-        if (r.status === 401 || r.status === 403) break;
+        /* Claude Opus 5.5 (Professional tarifi): oqim (stream) bilan — uzun bo'limlarda vaqt tugab qolmaydi */
+        const fb = (await kvGet(env, 'claudeNoFb')) !== '1';
+        try {
+          const msg = await new Anthropic({ apiKey: env.CLAUDE_KEY, maxRetries: 0, timeout: 230000 }).beta.messages.stream({
+            model: env.CLAUDE_MODEL || 'claude-opus-5-5', max_tokens: 32000,
+            thinking: { type: 'adaptive' }, output_config: { effort: 'medium' },
+            ...(fb ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
+            system: sys, messages: [{ role: 'user', content: prompt }]
+          }).finalMessage();
+          const text = msg.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+          if (msg.stop_reason === 'refusal') errs.push(`claude rad etdi (${msg.stop_details?.category || 'xavfsizlik'})`);
+          else if (text) return { text, cost: ((msg.usage?.input_tokens || 0) * 4 + (msg.usage?.output_tokens || 0) * 20) / 1e6 };
+          else errs.push("claude bo'sh javob");
+        } catch (e) {
+          errs.push(`claude ${e.status || ''} ${String(e.message || e).slice(0, 90)}`);
+          if (e.status === 400 && fb && /fallback|beta/i.test(String(e.message))) { await kvSet(env, 'claudeNoFb', '1'); i--; continue; }
+          if (e.status === 401 || e.status === 403) break;
+        }
       } else {
-        const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + env.OPENAI_KEY }, body: JSON.stringify({ model: env.OPENAI_MODEL || 'gpt-5', messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }] }), signal: AbortSignal.timeout(170000) });
+        /* ChatGPT (Premium tarifi). Model nomi: OPENAI_MODEL o'zgaruvchisi, bo'lmasa avtomatik topiladi */
+        const model = env.OPENAI_MODEL || (await kvGet(env, 'oaiModel')) || 'gpt-6.2-sol';
+        const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + env.OPENAI_KEY }, body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }] }), signal: AbortSignal.timeout(230000) });
         const j = await r.json().catch(() => ({}));
         const text = (j.choices?.[0]?.message?.content || '').trim();
-        if (r.ok && text) return { text, cost: ((j.usage?.prompt_tokens || 0) * 1.25 + (j.usage?.completion_tokens || 0) * 10) / 1e6 };
-        errs.push(`openai ${r.status} ${(j.error?.message || '').slice(0, 90)}`);
+        if (r.ok && text) return { text, cost: ((j.usage?.prompt_tokens || 0) * 2 + (j.usage?.completion_tokens || 0) * 10) / 1e6 };
+        errs.push(`openai ${model} ${r.status} ${(j.error?.message || '').slice(0, 90)}`);
         if (r.status === 401 || r.status === 403) break;
+        if (!env.OPENAI_MODEL && (r.status === 404 || j.error?.code === 'model_not_found')) {
+          const ids = ((await (await fetch('https://api.openai.com/v1/models', { headers: { authorization: 'Bearer ' + env.OPENAI_KEY } })).json().catch(() => ({}))).data || []).map(x => x.id);
+          const pick = [/^gpt-6\.\d+-sol$/, /^gpt-6(\.\d+)?-sol/, /^gpt-6(\.\d+)?$/, /^gpt-5(\.\d+)?$/].map(re => ids.filter(x => re.test(x)).sort().reverse()[0]).find(Boolean);
+          if (pick && pick !== model) { await kvSet(env, 'oaiModel', pick); i--; continue; }
+        }
       }
     } catch (e) { errs.push(String(e.message || e).slice(0, 90)); }
     await new Promise(z => setTimeout(z, 1500 * (i + 1)));
