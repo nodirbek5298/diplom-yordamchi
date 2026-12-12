@@ -68,9 +68,11 @@ async function tg(env, method, body) {
 }
 const hookSecret = env => sha('hook:' + env.TG_TOKEN).then(h => h.slice(0, 40));
 async function ensureHook(env, origin) {
-  if ((await kvGet(env, 'hook')) === origin + '#2') return;
+  if ((await kvGet(env, 'hook')) === origin + '#3') return;
   const r = await tg(env, 'setWebhook', { url: origin + '/api/tg/hook', secret_token: await hookSecret(env), allowed_updates: ['message', 'callback_query'] });
-  if (r.ok) { await kvSet(env, 'hook', origin + '#2'); await kvSet(env, 'origin', origin); }
+  /* Bot menyusidagi tugma saytni Telegram ichida ilova (Mini App) qilib ochadi */
+  const mb = await tg(env, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Ilova', web_app: { url: origin } } });
+  if (r.ok && mb.ok) { await kvSet(env, 'hook', origin + '#3'); await kvSet(env, 'origin', origin); }
 }
 /* Admin Telegram'iga xabar (admin paneldagi «Telegramni ulash» orqali bog'langan chat) */
 async function notifyAdmin(env, text, extra = {}) {
@@ -176,7 +178,7 @@ async function onTelegram(req, env, u) {
   }
   if (/^\/start/.test(m.text)) {
     await env.DB.prepare('UPDATE users SET nomail=0 WHERE tg_id=?').bind(tgId).run();
-    await tg(env, 'sendMessage', { chat_id: chat, text: "Assalomu alaykum! 👋\n\nBitiruv — diplom, kurs ishi, referat va taqdimotlarni AI yordamida tayyorlaymiz.\n\n• Saytda «Telegram orqali kirish» ni bossangiz, shu bot orqali kabinetga kirasiz.\n• Ishingiz tayyor bo'lganda shu yerga xabar keladi.", reply_markup: go });
+    await tg(env, 'sendMessage', { chat_id: chat, text: "Assalomu alaykum! 👋\n\nBitiruv — diplom, kurs ishi, referat va taqdimotlarni AI yordamida tayyorlaymiz.\n\n• Saytda «Telegram orqali kirish» ni bossangiz, shu bot orqali kabinetga kirasiz.\n• Ishingiz tayyor bo'lganda shu yerga xabar keladi.\n\n📱 Pastdagi «Ilova» tugmasi orqali saytni Telegram'dan chiqmasdan ochishingiz mumkin.", reply_markup: origin ? { inline_keyboard: [[{ text: '📱 Ilovani ochish', web_app: { url: origin } }], [{ text: '🌐 Saytni brauzerda ochish', url: origin }]] } : go });
   } else if (await kvGet(env, 'await:' + tgId)) await tg(env, 'sendMessage', { chat_id: chat, text: "To'lov chekini rasm (skrinshot) yoki fayl ko'rinishida yuboring." });
   return new Response('ok');
 }
@@ -363,7 +365,7 @@ const pub = (o, full) => {
 /* ---------- API ---------- */
 async function api(req, env, url, ctx) {
   const p = url.pathname, M = req.method, origin = url.origin;
-  const body = M === 'POST' ? await req.json().catch(() => ({})) : {};
+  const body = M === 'POST' && p !== '/api/tgfile' ? await req.json().catch(() => ({})) : {};
 
   if (p === '/api/tg/hook') return onTelegram(req, env, body);
   if (p === '/api/tg/info') { const r = await tg(env, 'getWebhookInfo', {}); const x = r.result || {}; return json({ ok: r.ok, url: x.url, pending: x.pending_update_count, err: x.last_error_message, errAt: x.last_error_date, ip: x.ip_address }); }
@@ -388,6 +390,27 @@ async function api(req, env, url, ctx) {
     await env.DB.batch([env.DB.prepare('INSERT INTO sessions(token,user_id,exp) VALUES(?,?,?)').bind(s, row.user_id, now() + 60 * 864e5), env.DB.prepare('DELETE FROM logins WHERE token=?').bind(t)]);
     const u = await env.DB.prepare('SELECT tg_name, tg_user FROM users WHERE id=?').bind(row.user_id).first();
     return json({ ok: true, session: s, user: u });
+  }
+
+  /* Telegram ilovasi (Mini App) ichida avtomatik kirish: initData imzosi bot tokeni bilan tekshiriladi */
+  if (p === '/api/auth/webapp' && M === 'POST') {
+    const q = new URLSearchParams(String(body.initData || '')), hash = q.get('hash') || '';
+    q.delete('hash');
+    const dcs = [...q.entries()].map(([k, v]) => k + '=' + v).sort().join('\n');
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('WebAppData'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const secret = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(env.TG_TOKEN || ''));
+    const k2 = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', k2, new TextEncoder().encode(dcs)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const au = JSON.parse(q.get('user') || '{}');
+    if (!env.TG_TOKEN || !hash || !same(sig, hash) || !au.id || now() / 1000 - +(q.get('auth_date') || 0) > 86400) return json({ error: "Telegram ma'lumoti tasdiqlanmadi" }, 401);
+    const name = [au.first_name, au.last_name].filter(Boolean).join(' ');
+    await env.DB.prepare('INSERT INTO users(tg_id,tg_name,tg_user,created,last_seen,site) VALUES(?,?,?,?,?,1) ON CONFLICT(tg_id) DO UPDATE SET tg_name=excluded.tg_name, tg_user=excluded.tg_user, last_seen=excluded.last_seen, site=1')
+      .bind(String(au.id), name, au.username || '', now(), now()).run();
+    const u = await env.DB.prepare('SELECT id, tg_name, tg_user FROM users WHERE tg_id=?').bind(String(au.id)).first();
+    const s = rnd(32);
+    await env.DB.prepare('INSERT INTO sessions(token,user_id,exp) VALUES(?,?,?)').bind(s, u.id, now() + 60 * 864e5).run();
+    ctx.waitUntil(ensureHook(env, origin));
+    return json({ ok: true, session: s, user: { tg_name: u.tg_name, tg_user: u.tg_user } });
   }
 
   /* --- admin --- */
@@ -494,6 +517,17 @@ async function api(req, env, url, ctx) {
   if (p === '/api/logout' && M === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')).run();
     return json({ ok: true });
+  }
+  /* Telegram ilovasida brauzer faylni yuklay olmaydi — fayl bot orqali mijozning chatiga yuboriladi */
+  if (p === '/api/tgfile' && M === 'POST') {
+    const fd = await req.formData().catch(() => null), f = fd && fd.get('file');
+    if (!f || typeof f === 'string' || f.size > 45e6) return json({ error: 'Fayl topilmadi' }, 400);
+    const out = new FormData();
+    out.append('chat_id', user.tg_id);
+    out.append('document', f, String(fd.get('name') || 'fayl').slice(0, 150));
+    out.append('caption', '📄 Bitiruv — faylingiz tayyor');
+    const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendDocument`, { method: 'POST', body: out }).then(x => x.json()).catch(() => ({}));
+    return r.ok ? json({ ok: true }) : json({ error: 'Telegram faylni qabul qilmadi' + (r.description ? ': ' + r.description : '') }, 502);
   }
   if (p === '/api/orders' && M === 'POST') {
     const o = { type: body.type, plan: body.plan, adds: Array.isArray(body.adds) ? body.adds : [], promo: String(body.promo || '').toUpperCase() };
