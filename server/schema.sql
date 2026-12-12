@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   notify INTEGER DEFAULT 1,
   created INTEGER,
   last_seen INTEGER,      -- oxirgi faollik (bot yoki sayt)
+  alf INTEGER DEFAULT 1,  -- bot xabarlari alifbosi: 1 = yangi (Ö, Ğ, Ş, Ç), 0 = eski
   site INTEGER DEFAULT 0, -- 1 = saytga (kabinetga) kirgan, 0 = faqat botda /start bosgan
   nomail INTEGER DEFAULT 0, -- 1 = /stop bosgan (rassilka yuborilmaydi)
   blocked INTEGER DEFAULT 0 -- 1 = botni bloklagan
@@ -29,7 +30,8 @@ CREATE TABLE IF NOT EXISTS orders (
   created INTEGER, paid_at INTEGER, done_at INTEGER,
   receipt_at INTEGER,     -- mijoz botga chek yuborgan vaqt
   redo INTEGER DEFAULT -1, -- qayta yozilayotgan qism raqami (-1 = yo'q)
-  redos INTEGER DEFAULT 0  -- bepul qayta yozishlar soni
+  redos INTEGER DEFAULT 0, -- bepul qayta yozishlar soni
+  reminded INTEGER DEFAULT 0 -- to'lov eslatmasi yuborilganmi
 );
 CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS orders_status ON orders(status);

@@ -59,9 +59,42 @@ const promoOf = (env, c) => c ? env.DB.prepare('SELECT * FROM promos WHERE code=
 const usePromo = (env, b) => { const c = JSON.parse(b || '{}').code; return c ? env.DB.prepare('UPDATE promos SET used=used+1 WHERE code=?').bind(c).run() : null; };
 const kvSet = (env, k, v) => env.DB.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind(k, String(v)).run();
 
+/* ---------- Yangi o'zbek alifbosi (2026): Oʻ→Ö, Gʻ→Ğ, Sh→Ş, Ch→Ç, tutuq → ʼ (saytdagi bilan bir xil) ---------- */
+const YA_EN = /w|th|ph|ck|ee|oo|igh|tch|sch|c(?!h)/, YA_EX = new Set('chatgpt english machine research fashion school share shop show chat check chrome chemistry technology publish publishing publishers british cash flash marketing branch church change chief chain chair choice chart cheap child chicago chinese china shell sheet short shield microsoft'.split(' '));
+function yaWord(w) {
+  const p = w.toLowerCase().replace(/[^a-z]/g, ''); if (YA_EX.has(p) || YA_EN.test(p)) return w;
+  return w.replace(/([oOgG])['ʻ‘’`]/g, (m, c) => ({ o: 'ö', O: 'Ö', g: 'ğ', G: 'Ğ' })[c])
+    .replace(/([sScC])([hH])/g, (m, a) => { const r = a.toLowerCase() === 's' ? 'ş' : 'ç'; return a === a.toUpperCase() ? r.toUpperCase() : r; })
+    .replace(/([A-Za-zÖöĞğŞşÇç])['ʻ‘’`](?=[A-Za-zÖöĞğŞşÇç])/g, '$1ʼ');
+}
+function yaTok(t) {
+  if (/^B[A-Z0-9]{7}$/.test(t) || /^[A-Z]{2,5}-[A-Z0-9]{4,}$/.test(t) || (/\d/.test(t) && /^[A-Z0-9-]+$/.test(t) && /[A-Z]/.test(t))) return t;
+  return t.split('-').map(p => /\d/.test(p) ? p : yaWord(p)).join('-');
+}
+const YA_RE = /(https?:\/\/\S+|www\.\S+|\S+@\S+\.\S+|@[\w.]+|\/\w+)|([A-Za-zÖöĞğŞşÇç0-9'ʻ‘’`]+(?:-[A-Za-zÖöĞğŞşÇç0-9'ʻ‘’`]+)*)/g;
+function yangi(s) {
+  if (s == null) return s; s = String(s); if (!/[oOgG]['ʻ‘’`]|[sScC][hH]|[A-Za-z]['ʻ‘’`][A-Za-z]/.test(s)) return s;
+  return s.split('\n').map(l => {
+    const en = l.match(/\b(the|and|of|for|with|from|by|an|is|are|at)\b/gi);
+    if (en && en.length >= 2 && !/[oOgG]['ʻ‘’`]/.test(l)) return l;
+    return l.replace(YA_RE, (m, u, t) => u ? u : yaTok(t));
+  }).join('\n');
+}
+/* Bot xabari qabul qiluvchi tanlagan alifboda (users.alf; saytda Ö/Oʻ tugmasi bilan, standart — yangi) */
+async function yaBody(env, b) {
+  if (!b || !(b.text || b.caption || b.reply_markup?.inline_keyboard)) return b;
+  if (b.chat_id != null) { const r = await env.DB.prepare('SELECT alf FROM users WHERE tg_id=?').bind(String(b.chat_id)).first().catch(() => null); if (r && r.alf === 0) return b; }
+  const o = { ...b };
+  if (o.text) o.text = yangi(o.text);
+  if (o.caption) o.caption = yangi(o.caption);
+  if (o.reply_markup?.inline_keyboard) o.reply_markup = { ...o.reply_markup, inline_keyboard: o.reply_markup.inline_keyboard.map(r => r.map(x => ({ ...x, text: yangi(x.text) }))) };
+  return o;
+}
+
 /* ---------- Telegram ---------- */
 async function tg(env, method, body) {
   try {
+    body = await yaBody(env, body);
     const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     return await r.json().catch(() => ({}));
   } catch (e) { return { ok: false, description: String(e.message || e) }; }
@@ -312,6 +345,22 @@ async function castTick(env) {
   await env.DB.prepare('UPDATE casts SET last_id=?, sent=sent+?, failed=failed+?, done=?, lock_until=0 WHERE id=?').bind(last, ok, rows.length - ok, rows.length < 20 ? 1 : 0, c.id).run();
 }
 
+/* To'lov eslatmasi: buyurtma berib 2,5 soat ichida to'lamagan (chek ham yubormagan) mijozga bot bir marta eslatadi */
+async function remindTick(env) {
+  if (!env.TG_TOKEN) return;
+  const t = now(), rows = (await env.DB.prepare("SELECT o.id, o.topic, o.price, o.type, u.tg_id FROM orders o JOIN users u ON u.id=o.user_id WHERE o.status='new' AND o.reminded=0 AND o.receipt_at IS NULL AND o.created<? AND o.created>? AND u.blocked=0 AND u.tg_id NOT LIKE 'test%' ORDER BY o.created LIMIT 10")
+    .bind(t - 150 * 60000, t - 24 * 3600000).all()).results;
+  if (!rows.length) return;
+  const origin = (await kvGet(env, 'origin')) || '';
+  for (const o of rows) {
+    const r = await env.DB.prepare('UPDATE orders SET reminded=1 WHERE id=? AND reminded=0').bind(o.id).run();
+    if (!r.meta.changes) continue;
+    await kvSet(env, 'await:' + o.tg_id, o.id);
+    const j = await tg(env, 'sendMessage', { chat_id: o.tg_id, text: `⏳ Buyurtmangiz to'lovni kutmoqda\n\n${TYPES[o.type]?.name || ''}: «${o.topic.slice(0, 100)}»\nSumma: ${fmtSom(o.price)}\n\nTo'lov qilsangiz, ishingiz darhol yozila boshlaydi:\n1) Shu kartaga o'tkazing:\n${PAY.card}\n${PAY.owner}\n2) Chekni (skrinshot) shu chatga rasm qilib yuboring.\n\nSavol bo'lsa: ${PAY.tg}`, reply_markup: origin ? { inline_keyboard: [[{ text: "📂 Buyurtmani ko'rish", url: origin + '/?o=' + o.id }]] } : undefined });
+    if (j.error_code === 403) await env.DB.prepare('UPDATE users SET blocked=1 WHERE tg_id=?').bind(o.tg_id).run();
+  }
+}
+
 async function work(env, id, budget) {
   const t0 = now();
   const lock = await env.DB.prepare("UPDATE orders SET lock_until=? WHERE id=? AND status='writing' AND lock_until<?").bind(t0 + 200000, id, t0).run();
@@ -511,6 +560,7 @@ async function api(req, env, url, ctx) {
   if (p === '/api/me') {
     ctx.waitUntil(env.DB.prepare('UPDATE users SET last_seen=?, site=1 WHERE id=?').bind(now(), user.id).run());
     if (M === 'POST' && 'notify' in body) await env.DB.prepare('UPDATE users SET notify=? WHERE id=?').bind(body.notify ? 1 : 0, user.id).run();
+    if (M === 'POST' && 'alf' in body && (body.alf ? 1 : 0) !== user.alf) ctx.waitUntil(env.DB.prepare('UPDATE users SET alf=? WHERE id=?').bind(body.alf ? 1 : 0, user.id).run());
     const orders = (await env.DB.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 50').bind(user.id).all()).results.map(o => pub(o));
     return json({ user: { name: user.tg_name, username: user.tg_user, notify: M === 'POST' && 'notify' in body ? !!body.notify : !!user.notify }, orders });
   }
@@ -596,6 +646,7 @@ export default {
   /* Har daqiqada: to'xtab qolgan yozishlarni davom ettiradi (mijoz sahifani yopgan bo'lsa ham) */
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(castTick(env));
+    ctx.waitUntil(remindTick(env));
     const rows = (await env.DB.prepare("SELECT id FROM orders WHERE status='writing' AND lock_until<? ORDER BY paid_at LIMIT 3").bind(now()).all()).results;
     for (const r of rows) ctx.waitUntil(work(env, r.id, 240000));
   }
