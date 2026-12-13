@@ -316,6 +316,23 @@ function promptOf(o, i, parts) {
   return head + (body ? `\nIsh mazmuni:\n${body}\n` : '') + `\n${n} ta slayddan iborat taqdimot tuz. Faqat JSON qaytar, boshqa hech narsa yozma: [{"t":"slayd sarlavhasi","b":["3–5 ta qisqa punkt"],"n":"${sl.notes === "Yo'q" ? '' : 'shu slayd uchun 2–3 jumlali nutq izohi'}"}]. 1-slayd — mavzu nomi (b ichida talaba va rahbar o'rni), ikkinchisi — reja, oxirgisi — «E'tiboringiz uchun rahmat!»${sl.ref === "Yo'q" ? '' : ", undan oldingisi — asosiy manbalar"}. Raqamli ma'lumotlarni ham qo'sh.`;
 }
 
+/* Reja nomlari: umumiy bo'lim nomlarini («1.1. Nazariy asoslar», «1-savol yoritilishi») AI mavzuga moslab qayta nomlaydi.
+   Kirish, Xulosa, Adabiyotlar va maqolaning standart bo'limlari o'zgarmaydi; raqam (1.1.) saqlanadi. */
+const FIXED = /^(Kirish|Xulosa|Annotatsiya|Tadqiqot metodlari|Natijalar|Muhokama)/i;
+async function retitle(env, o, lang) {
+  const idx = o.outline.map((x, i) => x.k === 'sec' && !FIXED.test(x.t) ? i : -1).filter(i => i >= 0);
+  if (!idx.length) return { outline: o.outline, cost: 0 };
+  const P = o.params || {}, pre = t => (t.match(/^\d+(\.\d+)*\.\s*/) || [''])[0];
+  const list = idx.map(i => `— ${o.outline[i].t}`).join('\n');
+  const prompt = `Mavzu: «${o.topic}». Ish turi: ${TYPES[o.type].name}.${P.tit?.otm ? ' OTM: ' + P.tit.otm + '.' : ''}\nQuyidagi bo'limlar umumiy nomlangan. Har biriga shu mavzuga aniq mos, ilmiy uslubdagi nom ber (4–12 so'z), ${lang}. Bo'limlar ketma-ketligi va vazifasi saqlansin (1.x — nazariy, 2.x — tahlil/amaliy, 3.x — takliflar), nomlar bir-birini takrorlamasin, raqam qo'yma.\n${list}\n\nFaqat JSON qaytar: [\"1-bo'lim nomi\", \"2-bo'lim nomi\", ...] — aynan ${idx.length} ta.`;
+  const r = await ai(env, o.plan, SYS(lang), prompt, 2048);
+  let arr; try { arr = JSON.parse(r.text.replace(/```json|```/g, '').match(/\[[\s\S]*\]/)[0]); } catch { arr = null; }
+  if (!Array.isArray(arr) || arr.length !== idx.length || !arr.every(x => typeof x === 'string' && x.trim().length >= 3 && x.length <= 160)) return { outline: o.outline, cost: r.cost };
+  const out = o.outline.map(x => ({ ...x }));
+  idx.forEach((i, n) => { out[i].t = pre(out[i].t) + arr[n].trim().replace(/^\d+(\.\d+)*\.?\s*/, '').replace(/[.\s]+$/, '').replace(/^«([^«»]*)»$|^"([^"]*)"$/, '$1$2'); });
+  return { outline: out, cost: r.cost };
+}
+
 const maxTok = it => it.k === 'slides' || it.k === 'slayd' ? 6000 : 8192;
 function clean(it, text) {
   if (it.k === 'slides' || it.k === 'slayd') {
@@ -387,6 +404,12 @@ async function work(env, id, budget) {
         await notifyAdmin(env, `✅ Tayyor: ${id} · ${TYPES[o.type].name}\n«${o.topic.slice(0, 100)}»\nMijoz: ${who(u)} · AI xarajati: $${(+o.cost || 0).toFixed(3)}`);
         if (u && u.notify && env.TG_TOKEN) await tg(env, 'sendMessage', { chat_id: u.tg_id, text: `🎉 «${o.topic.slice(0, 80)}» — ${TYPES[o.type].name.toLowerCase()}ingiz tayyor!\n\nFayllarni kabinetdan yuklab oling. Topshirishdan oldin matnni o'qib chiqing va manbalarni tekshiring.`, reply_markup: { inline_keyboard: [[{ text: '📂 Kabinetni ochish', url: origin + '/?o=' + id }]] } });
         return 'done';
+      }
+      if (o.step === 0 && !o.params.ttl) {
+        let res = { outline: o.outline, cost: 0 };
+        try { res = await retitle(env, o, lang); } catch (e) { /* nomlar umumiyligicha qoladi — yozish to'xtamaydi */ }
+        await env.DB.prepare("UPDATE orders SET outline=?, params=?, cost=cost+?, lock_until=? WHERE id=? AND step=0").bind(JSON.stringify(res.outline), JSON.stringify({ ...o.params, ttl: 1 }), res.cost, now() + 200000, id).run();
+        continue;
       }
       const it = o.outline[o.step];
       const r = await ai(env, o.plan, SYS(lang), promptOf(o, o.step, parts), maxTok(it));
