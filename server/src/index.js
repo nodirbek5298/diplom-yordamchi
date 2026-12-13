@@ -619,7 +619,7 @@ async function api(req, env, url, ctx) {
     ctx.waitUntil(notifyAdmin(env, `🆕 Yangi buyurtma ${id}\n${TYPES[o.type].name} · ${PLANS[o.plan].name}\n«${topic.slice(0, 120)}»\nSumma: ${fmtSom(b.total)}${b.code ? ' (promokod ' + b.code + ')' : ''}\nMijoz: ${who(user)}\n\nTo'lov kutilmoqda.`));
     return json({ id, bill: b, pay: PAY });
   }
-  const m = p.match(/^\/api\/orders\/(B[A-Z0-9]{7})(\/pay|\/work|\/redo)?$/);
+  const m = p.match(/^\/api\/orders\/(B[A-Z0-9]{7})(\/pay|\/work|\/redo|\/cancel)?$/);
   if (m) {
     const o = await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(m[1], user.id).first();
     if (!o) return json({ error: 'Buyurtma topilmadi' }, 404);
@@ -634,6 +634,16 @@ async function api(req, env, url, ctx) {
       await env.DB.prepare("UPDATE orders SET status='writing', code=?, paid_at=? WHERE id=?").bind(c, now(), o.id).run();
       await usePromo(env, o.bill);
       ctx.waitUntil(notifyAdmin(env, `💳 Kod bilan to'landi: ${o.id} (${c})\n«${o.topic.slice(0, 100)}» · ${fmtSom(o.price)}\nMijoz: ${who(user)} — yozish boshlandi.`));
+      return json({ ok: true });
+    }
+    /* Mijoz to'lanmagan buyurtmasini o'zi bekor qiladi (chek yuborilgan bo'lsa — faqat admin orqali) */
+    if (m[2] === '/cancel' && M === 'POST') {
+      if (o.status !== 'new') return json({ error: o.status === 'cancelled' ? 'Buyurtma allaqachon bekor qilingan' : `To'langan buyurtmani bekor qilish uchun ${PAY.tg} ga yozing` }, 400);
+      if (o.receipt_at) return json({ error: `Chek yuborilgan — bekor qilish uchun ${PAY.tg} ga yozing` }, 400);
+      const r = await env.DB.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND status='new' AND receipt_at IS NULL").bind(o.id).run();
+      if (!r.meta.changes) return json({ error: "Bu buyurtmani hozir bekor qilib bo'lmaydi" }, 400);
+      if ((await kvGet(env, 'await:' + user.tg_id)) === o.id) await kvDel(env, 'await:' + user.tg_id);
+      ctx.waitUntil(notifyAdmin(env, `↩️ Mijoz buyurtmani bekor qildi: ${o.id}\n«${o.topic.slice(0, 100)}» · ${fmtSom(o.price)}\nMijoz: ${who(user)}`));
       return json({ ok: true });
     }
     if (m[2] === '/redo' && M === 'POST') {
