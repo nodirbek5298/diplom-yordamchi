@@ -4,6 +4,9 @@
 import page from '../public/index.html';
 import docxLib from '../public/lib/docx.txt';
 import pptxLib from '../public/lib/pptx.txt';
+import ogImg from '../public/og.jpg';
+import favPng from '../public/fav32.png';
+import appleImg from '../public/apple.jpg';
 import Anthropic from '@anthropic-ai/sdk';
 
 const BOT = 'bitiruv_uz_bot';
@@ -57,6 +60,7 @@ const fmtSom = n => Math.round(n).toLocaleString('ru-RU').replace(/[\s,]/g, ' ')
 const who = u => u ? (u.tg_user ? '@' + u.tg_user : u.tg_name || 'mijoz') : 'mijoz';
 const promoOf = (env, c) => c ? env.DB.prepare('SELECT * FROM promos WHERE code=? AND active=1 AND (until=0 OR until>?) AND (max_uses=0 OR used<max_uses)').bind(c, now()).first() : null;
 const usePromo = (env, b) => { const c = JSON.parse(b || '{}').code; return c ? env.DB.prepare('UPDATE promos SET used=used+1 WHERE code=?').bind(c).run() : null; };
+const tday = (t = now()) => new Date(t + 5 * 3600000).toISOString().slice(0, 10); // Toshkent kuni (UTC+5)
 const kvSet = (env, k, v) => env.DB.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind(k, String(v)).run();
 
 /* ---------- Yangi o'zbek alifbosi (2026): Oʻ→Ö, Gʻ→Ğ, Sh→Ş, Ch→Ç, tutuq → ʼ (saytdagi bilan bir xil) ---------- */
@@ -101,11 +105,12 @@ async function tg(env, method, body) {
 }
 const hookSecret = env => sha('hook:' + env.TG_TOKEN).then(h => h.slice(0, 40));
 async function ensureHook(env, origin) {
-  if ((await kvGet(env, 'hook')) === origin + '#3') return;
+  if ((await kvGet(env, 'hook')) === origin + '#4') return;
   const r = await tg(env, 'setWebhook', { url: origin + '/api/tg/hook', secret_token: await hookSecret(env), allowed_updates: ['message', 'callback_query'] });
   /* Bot menyusidagi tugma saytni Telegram ichida ilova (Mini App) qilib ochadi */
   const mb = await tg(env, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Ilova', web_app: { url: origin } } });
-  if (r.ok && mb.ok) { await kvSet(env, 'hook', origin + '#3'); await kvSet(env, 'origin', origin); }
+  const cm = await tg(env, 'setMyCommands', { commands: [{ command: 'start', description: 'Boshlash' }, { command: 'buyurtmalarim', description: 'Buyurtmalarim holati' }, { command: 'stop', description: "Yangilik xabarlarini o'chirish" }] });
+  if (r.ok && mb.ok && cm.ok) { await kvSet(env, 'hook', origin + '#4'); await kvSet(env, 'origin', origin); }
 }
 /* Admin Telegram'iga xabar (admin paneldagi «Telegramni ulash» orqali bog'langan chat) */
 async function notifyAdmin(env, text, extra = {}) {
@@ -204,6 +209,14 @@ async function onTelegram(req, env, u) {
     await tg(env, 'sendMessage', { chat_id: chat, text: `💳 Buyurtma ${o.id}\n«${o.topic.slice(0, 100)}»\nSumma: ${fmtSom(o.price)}\n\n1) Shu kartaga o'tkazing:\n${PAY.card}\n${PAY.owner}\n\n2) To'lov chekini (skrinshot) shu chatga rasm qilib yuboring.\n\nTekshirilgach yozish avtomatik boshlanadi.` });
     return new Response('ok');
   }
+  if (/^\/(buyurtmalarim|orders)\b/.test(m.text)) {
+    const list = (await env.DB.prepare("SELECT o.id, o.topic, o.status, o.step, o.outline, o.price, o.receipt_at FROM orders o JOIN users u ON u.id=o.user_id WHERE u.tg_id=? AND o.status!='cancelled' ORDER BY o.created DESC LIMIT 5").bind(tgId).all()).results;
+    if (!list.length) { await tg(env, 'sendMessage', { chat_id: chat, text: "Sizda hali buyurtma yo'q.\n\nSaytda ish turini tanlab buyurtma bering — tayyor bo'lganda shu yerga xabar keladi.", reply_markup: go }); return new Response('ok'); }
+    const st = o => o.status === 'done' ? '✅ Tayyor' : o.status === 'writing' ? `✍️ Yozilmoqda ${o.step}/${JSON.parse(o.outline || '[]').length}` : o.status === 'paused' ? "⏸ To'xtatilgan" : o.receipt_at ? '🧾 Chek tekshirilmoqda' : `💳 To'lov kutilmoqda (${fmtSom(o.price)})`;
+    await tg(env, 'sendMessage', { chat_id: chat, text: '📂 Buyurtmalaringiz:\n\n' + list.map((o, i) => `${i + 1}. «${o.topic.slice(0, 70)}»\n${st(o)} · ${o.id}`).join('\n\n'),
+      reply_markup: origin ? { inline_keyboard: list.slice(0, 5).map((o, i) => [{ text: `${i + 1}. ${o.status === 'done' ? 'Yuklab olish' : o.status === 'new' ? "To'lash" : "Ko'rish"} — ${o.topic.slice(0, 28)}`, url: origin + '/?o=' + o.id }]) } : undefined });
+    return new Response('ok');
+  }
   if (/^\/stop/.test(m.text)) {
     await env.DB.prepare('UPDATE users SET nomail=1 WHERE tg_id=?').bind(tgId).run();
     await tg(env, 'sendMessage', { chat_id: chat, text: "🔕 Yangiliklar va chegirmalar haqidagi xabarlar o'chirildi. Buyurtmangiz haqidagi xabarlar kelaveradi.\n\nQayta yoqish: /start" });
@@ -211,7 +224,7 @@ async function onTelegram(req, env, u) {
   }
   if (/^\/start/.test(m.text)) {
     await env.DB.prepare('UPDATE users SET nomail=0 WHERE tg_id=?').bind(tgId).run();
-    await tg(env, 'sendMessage', { chat_id: chat, text: "Assalomu alaykum! 👋\n\nBitiruv — diplom, kurs ishi, referat va taqdimotlarni AI yordamida tayyorlaymiz.\n\n• Saytda «Telegram orqali kirish» ni bossangiz, shu bot orqali kabinetga kirasiz.\n• Ishingiz tayyor bo'lganda shu yerga xabar keladi.\n\n📱 Pastdagi «Ilova» tugmasi orqali saytni Telegram'dan chiqmasdan ochishingiz mumkin.", reply_markup: origin ? { inline_keyboard: [[{ text: '📱 Ilovani ochish', web_app: { url: origin } }], [{ text: '🌐 Saytni brauzerda ochish', url: origin }]] } : go });
+    await tg(env, 'sendMessage', { chat_id: chat, text: "Assalomu alaykum! 👋\n\nBitiruv — diplom, kurs ishi, referat va taqdimotlarni AI yordamida tayyorlaymiz.\n\n• Saytda «Telegram orqali kirish» ni bossangiz, shu bot orqali kabinetga kirasiz.\n• Ishingiz tayyor bo'lganda shu yerga xabar keladi.\n• /buyurtmalarim — buyurtmalaringiz holati.\n\n📱 Pastdagi «Ilova» tugmasi orqali saytni Telegram'dan chiqmasdan ochishingiz mumkin.", reply_markup: origin ? { inline_keyboard: [[{ text: '📱 Ilovani ochish', web_app: { url: origin } }], [{ text: '🌐 Saytni brauzerda ochish', url: origin }]] } : go });
   } else if (await kvGet(env, 'await:' + tgId)) await tg(env, 'sendMessage', { chat_id: chat, text: "To'lov chekini rasm (skrinshot) yoki fayl ko'rinishida yuboring." });
   return new Response('ok');
 }
@@ -443,6 +456,12 @@ async function api(req, env, url, ctx) {
   if (p === '/api/tg/info') { const r = await tg(env, 'getWebhookInfo', {}); const x = r.result || {}; return json({ ok: r.ok, url: x.url, pending: x.pending_update_count, err: x.last_error_message, errAt: x.last_error_date, ip: x.ip_address }); }
   if (p === '/api/config') { const off = JSON.parse((await kvGet(env, 'off')) || '{}'); return json({ bot: BOT, pay: PAY, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, planOn(env, k) && !off[k]])) }); }
 
+  /* Tashrif statistikasi (shaxsiy ma'lumotsiz: faqat brauzerning tasodifiy belgisi) */
+  if (p === '/api/hit' && M === 'POST') {
+    const vid = String(body.vid || ''), ev = String(body.ev || '');
+    if (/^[A-Za-z0-9_-]{8,40}$/.test(vid) && ['v', 'w', 'l'].includes(ev)) await env.DB.prepare('INSERT OR IGNORE INTO hits(day,vid,ev) VALUES(?,?,?)').bind(tday(), vid, ev).run();
+    return json({ ok: true });
+  }
   if (p === '/api/promo') {
     const r = await promoOf(env, String(url.searchParams.get('c') || '').trim().toUpperCase());
     return r ? json({ code: r.code, pct: r.pct }) : json({ error: "Bunday promokod yo'q yoki muddati tugagan" }, 404);
@@ -506,7 +525,14 @@ async function api(req, env, url, ctx) {
       const casts = (await env.DB.prepare('SELECT id, text, target, created, total, sent, failed, done FROM casts ORDER BY id DESC LIMIT 5').all()).results;
       const adminTg = !!(await kvGet(env, 'adminChat'));
       ctx.waitUntil(ensureHook(env, origin));
-      return json({ from, people, promos, casts, adminTg, orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
+      const d0 = tday(now() - 6 * 864e5), fn = {};
+      for (let i = 6; i >= 0; i--) fn[tday(now() - i * 864e5)] = { v: 0, w: 0, l: 0, o: 0, p: 0 };
+      for (const r of (await env.DB.prepare('SELECT day, ev, COUNT(*) n FROM hits WHERE day>=? GROUP BY day, ev').bind(d0).all()).results) if (fn[r.day]) fn[r.day][r.ev] = r.n;
+      const oday = c => `strftime('%Y-%m-%d', ${c} / 1000 + 18000, 'unixepoch')`;
+      for (const r of (await env.DB.prepare(`SELECT ${oday('created')} day, COUNT(*) n FROM orders WHERE created>=? GROUP BY day`).bind(now() - 8 * 864e5).all()).results) if (fn[r.day]) fn[r.day].o = r.n;
+      for (const r of (await env.DB.prepare(`SELECT ${oday('paid_at')} day, COUNT(*) n FROM orders WHERE paid_at>=? GROUP BY day`).bind(now() - 8 * 864e5).all()).results) if (fn[r.day]) fn[r.day].p = r.n;
+      const funnel = Object.entries(fn).map(([day, x]) => ({ day, ...x }));
+      return json({ funnel, from, people, promos, casts, adminTg, orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
     }
     if (p === '/api/admin/code' && M === 'POST') {
       const c = 'BTR-' + code(4);
@@ -672,6 +698,8 @@ export default {
       try { return await api(req, env, url, ctx); }
       catch (e) { return json({ error: 'Server xatosi: ' + String(e.message || e).slice(0, 200) }, 500); }
     }
+    const img = { '/og.jpg': [ogImg, 'image/jpeg'], '/apple-touch-icon.png': [appleImg, 'image/jpeg'], '/favicon.ico': [favPng, 'image/png'], '/favicon.png': [favPng, 'image/png'] }[url.pathname];
+    if (img) return new Response(img[0], { headers: { 'content-type': img[1], 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/lib/docx.js' || url.pathname === '/lib/pptx.js')
       return new Response(url.pathname === '/lib/docx.js' ? docxLib : pptxLib, { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public, max-age=604800' } });
     return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });

@@ -37,6 +37,8 @@ CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS orders_status ON orders(status);
 CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, used INTEGER DEFAULT 0, order_id TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
+-- Tashrif statistikasi: kun (Toshkent vaqti), brauzer belgisi, hodisa (v = saytga kirdi, w = ish turini tanladi, l = hisobga kirdi)
+CREATE TABLE IF NOT EXISTS hits (day TEXT, vid TEXT, ev TEXT, PRIMARY KEY(day, vid, ev));
 CREATE TABLE IF NOT EXISTS promos (code TEXT PRIMARY KEY, pct INTEGER, until INTEGER DEFAULT 0, max_uses INTEGER DEFAULT 0, used INTEGER DEFAULT 0, active INTEGER DEFAULT 1, created INTEGER);
 CREATE TABLE IF NOT EXISTS casts (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT, target TEXT, created INTEGER, total INTEGER, last_id INTEGER DEFAULT 0, sent INTEGER DEFAULT 0, failed INTEGER DEFAULT 0, done INTEGER DEFAULT 0, lock_until INTEGER DEFAULT 0);
 INSERT OR IGNORE INTO promos(code,pct,created) VALUES('TALABA10',10,0),('DOST10',10,0);
