@@ -41,4 +41,6 @@ CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS hits (day TEXT, vid TEXT, ev TEXT, PRIMARY KEY(day, vid, ev));
 CREATE TABLE IF NOT EXISTS promos (code TEXT PRIMARY KEY, pct INTEGER, until INTEGER DEFAULT 0, max_uses INTEGER DEFAULT 0, used INTEGER DEFAULT 0, active INTEGER DEFAULT 1, created INTEGER);
 CREATE TABLE IF NOT EXISTS casts (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT, target TEXT, created INTEGER, total INTEGER, last_id INTEGER DEFAULT 0, sent INTEGER DEFAULT 0, failed INTEGER DEFAULT 0, done INTEGER DEFAULT 0, lock_until INTEGER DEFAULT 0);
+-- Sharhlar: asked = bot so'ragan vaqt, created = baho qo'yilgan vaqt, shown = bosh sahifada ko'rsatiladimi
+CREATE TABLE IF NOT EXISTS reviews (order_id TEXT PRIMARY KEY, user_id INTEGER, stars INTEGER, text TEXT, asked INTEGER, created INTEGER, shown INTEGER DEFAULT 0);
 INSERT OR IGNORE INTO promos(code,pct,created) VALUES('TALABA10',10,0),('DOST10',10,0);
