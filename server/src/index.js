@@ -325,8 +325,23 @@ function promptOf(o, i, parts) {
   const body = ol.map((x, j) => x.k === 'sec' && parts[j] ? `${x.t}: ${String(parts[j]).slice(0, 700)}` : '').filter(Boolean).join('\n').slice(0, 6000);
   if (it.k === 'nutq') return head + `\nIsh qisqacha mazmuni:\n${body}\n\n${t.slides ? 'Taqdimot uchun' : 'Himoya uchun'} 5–7 daqiqalik nutq matnini yoz (700–900 so'z): salomlashuv, dolzarblik, maqsad va vazifalar, asosiy natijalar, takliflar, minnatdorchilik.`;
   if (it.k === 'savol') return head + `\nIsh qisqacha mazmuni:\n${body}\n\nKomissiya berishi mumkin bo'lgan 20 ta savol va har biriga 2–4 jumlalik javob yoz. Format: «1. Savol: ...» keyingi qatorda «Javob: ...».`;
-  const n = it.k === 'slides' ? +o.pages || 12 : 12, sl = P.sl || {};
-  return head + (body ? `\nIsh mazmuni:\n${body}\n` : '') + `\n${n} ta slayddan iborat taqdimot tuz. Faqat JSON qaytar, boshqa hech narsa yozma: [{"t":"slayd sarlavhasi","b":["3–5 ta qisqa punkt"],"n":"${sl.notes === "Yo'q" ? '' : 'shu slayd uchun 2–3 jumlali nutq izohi'}"}]. 1-slayd — mavzu nomi (b ichida talaba va rahbar o'rni), ikkinchisi — reja, oxirgisi — «E'tiboringiz uchun rahmat!»${sl.ref === "Yo'q" ? '' : ", undan oldingisi — asosiy manbalar"}. Raqamli ma'lumotlarni ham qo'sh.`;
+  const n = it.k === 'slides' ? +o.pages || 12 : 12, sl = P.sl || {}, big = n >= 10;
+  return head + (body ? `\nIsh mazmuni:\n${body}\n` : '') + `\n${n} ta slayddan iborat zamonaviy, ko'rgazmali taqdimot tuz. Faqat JSON massiv qaytar, boshqa hech narsa yozma.
+Har bir slayd — obyekt: {"l":"tur","t":"sarlavha", ...maydonlar..., "n":"${sl.notes === "Yo'q" ? '' : "shu slayd uchun 2–3 jumlali nutq izohi"}"}.
+Slayd turlari ("l"):
+- "title" — 1-slayd: "t" mavzu nomi, "b": ["bir qatorli qisqa shior/izoh"] (talaba va rahbarni yozma).
+- "agenda" — reja: "b": 4–7 ta bo'lim nomi.
+- "cards" — 3–4 ta asosiy g'oya: "b": ["Qisqa sarlavha: bir jumlali izoh", ...].
+- "bullets" — oddiy punktlar: "b": 3–5 ta qisqa punkt.
+- "two" — taqqoslash: "h": ["chap sarlavha","o'ng sarlavha"], "b": [chap punktlar], "b2": [o'ng punktlar].
+- "stats" — asosiy raqamlar: "s": [{"v":"45%","l":"bu raqam nimani bildiradi"}] — 3–4 ta, "b": [0–2 ta izoh].
+- "chart" — diagramma: "c": {"type":"bar|line|pie","name":"ko'rsatkich nomi (birligi)","labels":["2021","2022",...],"values":[faqat raqamlar]}, "b": [1–3 ta xulosa], "src":"manba". pie — ulushlar uchun (yig'indisi 100), line — yillar bo'yicha o'zgarish, bar — taqqoslash. 3–8 ta qiymat.
+- "table" — jadval: "tb": [["ustun 1","ustun 2","ustun 3"],["...","...","..."]] — sarlavha + 3–6 qator, 2–4 ustun; "b": [0–1 xulosa], "src":"manba".
+- "image" — rasmli slayd: "img": "rasm qidirish uchun 2–4 so'zli INGLIZCHA ibora, aniq ko'rinadigan narsa (masalan: 'solar power plant', 'wheat field harvest', 'bank office')", "b": 2–4 punkt.
+- "quote" — muhim iqtibos: "q": "iqtibos matni", "a": "muallif".
+- "end" — oxirgi slayd: "t": "E'tiboringiz uchun rahmat!".
+Tuzilish: 1-slayd title, 2-slayd agenda, oxirgisi end${sl.ref === "Yo'q" ? '' : ", undan oldingisi — asosiy manbalar (bullets, 4–6 ta manba)"}. Qolganlarida turlar aralash bo'lsin: ${big ? "kamida 2 ta chart (har xil type), 1 ta table, 1 ta stats, 1–2 ta image, 1 ta cards" : "kamida 1 ta chart, 1 ta table yoki stats, 1 ta image, 1 ta cards"}; bir xil tur ketma-ket kelmasin.
+Raqamlar mavzuga mos va ishonarli bo'lsin: ish mazmunida raqamlar bo'lsa — o'shalarni ishlat; aniq manbasi bo'lmagan raqamlarda "src" ga "Taxminiy ma'lumotlar" deb yoz. Punktlar qisqa — har biri 14 so'zdan oshmasin. Matnlar ${P.til === 'Rus' ? 'rus' : P.til === 'Ingliz' ? 'ingliz' : "o'zbek"} tilida ("img" va "l" dan tashqari).`;
 }
 
 /* Reja nomlari: umumiy bo'lim nomlarini («1.1. Nazariy asoslar», «1-savol yoritilishi») AI mavzuga moslab qayta nomlaydi.
@@ -346,7 +361,7 @@ async function retitle(env, o, lang) {
   return { outline: out, cost: r.cost };
 }
 
-const maxTok = it => it.k === 'slides' || it.k === 'slayd' ? 6000 : 8192;
+const maxTok = it => it.k === 'slides' || it.k === 'slayd' ? 12000 : 8192;
 function clean(it, text) {
   if (it.k === 'slides' || it.k === 'slayd') {
     const m = text.replace(/```json|```/g, '').match(/\[[\s\S]*\]/);
@@ -441,6 +456,31 @@ async function work(env, id, budget) {
   }
 }
 
+const IMG_BAD = /logo|flag|map|coat.of.arms|diagram|chart|graph|icon|seal|emblem|signature|scan|page|book|\.(svg|tif|tiff|gif|pdf|djvu)$/i;
+async function imgSearch(url, ctx) {
+  const q = String(url.searchParams.get('q') || '').replace(/[^\p{L}\p{N} '-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).toLowerCase();
+  if (q.length < 3) return new Response('', { status: 400 });
+  const key = new Request('https://img.cache/' + encodeURIComponent(q)), cache = caches.default;
+  const hit = await cache.match(key); if (hit) return hit;
+  const H = { 'user-agent': 'BitiruvSlides/1.0 (presentation image search)', 'api-user-agent': 'BitiruvSlides/1.0' };
+  const find = async s => {
+    const api = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&gsrsearch=' + encodeURIComponent('filetype:bitmap ' + s);
+    const j = await fetch(api, { headers: H, signal: AbortSignal.timeout(8000) }).then(r => r.json()).catch(() => ({}));
+    return Object.values(j.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0)).map(p => ({ t: p.title, i: p.imageinfo?.[0] || {} }))
+      .filter(x => /jpeg|png|webp/.test(x.i.mime || '') && x.i.width >= 900 && x.i.width / x.i.height > .9 && x.i.width / x.i.height < 2.4 && !IMG_BAD.test(x.t) && x.i.thumburl);
+  };
+  let list = await find(q);
+  if (!list.length && q.includes(' ')) list = await find(q.split(' ').slice(0, 2).join(' '));
+  for (const x of list.slice(0, 3)) {
+    const r = await fetch(x.i.thumburl, { headers: H, signal: AbortSignal.timeout(10000) }).catch(() => null);
+    if (!r || !r.ok || !/^image\//.test(r.headers.get('content-type') || '')) continue;
+    const res = new Response(r.body, { headers: { 'content-type': r.headers.get('content-type'), 'cache-control': 'public, max-age=604800', 'x-source': x.i.descriptionurl || '' } });
+    ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
+  }
+  return new Response('', { status: 404, headers: { 'cache-control': 'public, max-age=3600' } });
+}
+
 const pub = (o, full) => {
   const out = { id: o.id, type: o.type, typeName: TYPES[o.type]?.name, topic: o.topic, plan: o.plan, adds: JSON.parse(o.adds || '[]'), price: o.price, bill: JSON.parse(o.bill || '{}'), status: o.status, step: o.step, outline: JSON.parse(o.outline || '[]'), err: o.err, created: o.created, done_at: o.done_at, receipt_at: o.receipt_at, redo: o.redo ?? -1, redos: o.redos || 0, redoMax: REDO_MAX, params: JSON.parse(o.params || '{}') };
   if (full) out.parts = JSON.parse(o.parts || '[]');
@@ -462,6 +502,8 @@ async function api(req, env, url, ctx) {
     if (/^[A-Za-z0-9_-]{8,40}$/.test(vid) && ['v', 'w', 'l'].includes(ev)) await env.DB.prepare('INSERT OR IGNORE INTO hits(day,vid,ev) VALUES(?,?,?)').bind(tday(), vid, ev).run();
     return json({ ok: true });
   }
+  /* Taqdimot rasmlari: Wikimedia Commons'dan erkin litsenziyali rasm (natija bir hafta keshda saqlanadi) */
+  if (p === '/api/img') return imgSearch(url, ctx);
   if (p === '/api/promo') {
     const r = await promoOf(env, String(url.searchParams.get('c') || '').trim().toUpperCase());
     return r ? json({ code: r.code, pct: r.pct }) : json({ error: "Bunday promokod yo'q yoki muddati tugagan" }, 404);
