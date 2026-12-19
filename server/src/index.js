@@ -31,14 +31,15 @@ const REDO_MAX = 2;
 const LANGS = { "O'zbek": "o'zbek tilida (lotin yozuvida)", 'Ўзбек (кирилл)': "o'zbek tilida, kirill yozuvida", Rus: 'rus tilida', Ingliz: 'ingliz tilida' };
 const r1k = n => Math.round(n / 1000) * 1000;
 
-function bill(o, pct = 0) {
+function bill(o, pct = 0, free = false) {
   const t = TYPES[o.type], p = PLANS[o.plan];
   const base = Math.max(9000, r1k(p.price * t.k));
   const ad = (o.adds || []).filter(a => ADDS[a] && (t.slides ? a !== 'slayd' : (t.defense || a === 'slayd')));
   const adSum = ad.reduce((s, a) => s + ADDS[a].price, 0);
   const pack = t.defense && ad.length === 3 ? r1k(adSum * .2) : 0;
-  const promo = pct ? r1k((base + adSum - pack) * pct / 100) : 0;
-  return { base, ad, adSum, pack, promo, code: pct ? o.promo : undefined, total: base + adSum - pack - promo };
+  const fr = free ? base : 0; // birinchi taqdimot bepul (faqat asosiy narx; qo'shimchalar pullik)
+  const promo = pct ? r1k((base - fr + adSum - pack) * pct / 100) : 0;
+  return { base, ad, adSum, pack, fr, promo, code: pct ? o.promo : undefined, total: base - fr + adSum - pack - promo };
 }
 
 /* ---------- Yordamchilar ---------- */
@@ -60,6 +61,9 @@ const fmtSom = n => Math.round(n).toLocaleString('ru-RU').replace(/[\s,]/g, ' ')
 const who = u => u ? (u.tg_user ? '@' + u.tg_user : u.tg_name || 'mijoz') : 'mijoz';
 const promoOf = (env, c) => c ? env.DB.prepare('SELECT * FROM promos WHERE code=? AND active=1 AND (until=0 OR until>?) AND (max_uses=0 OR used<max_uses)').bind(c, now()).first() : null;
 const usePromo = (env, b) => { const c = JSON.parse(b || '{}').code; return c ? env.DB.prepare('UPDATE promos SET used=used+1 WHERE code=?').bind(c).run() : null; };
+/* Birinchi taqdimot bepul: foydalanuvchi hali hech narsaga to'lamagan va bepul taqdimot olmagan bo'lsa */
+const FREE_PLAN = 'tez';
+const freeOk = async (env, uid) => !(await env.DB.prepare("SELECT 1 FROM orders WHERE user_id=? AND (paid_at IS NOT NULL OR code='FREE') LIMIT 1").bind(uid).first()) && !(await kvGet(env, 'free:' + uid));
 const tday = (t = now()) => new Date(t + 5 * 3600000).toISOString().slice(0, 10); // Toshkent kuni (UTC+5)
 
 /* Tashriflar voronkasi: a..b kunlari (Toshkent vaqti, YYYY-MM-DD) */
@@ -563,7 +567,7 @@ async function api(req, env, url, ctx) {
   }
   if (p === '/api/promo') {
     const r = await promoOf(env, String(url.searchParams.get('c') || '').trim().toUpperCase());
-    return r ? json({ code: r.code, pct: r.pct }) : json({ error: "Bunday promokod yo'q yoki muddati tugagan" }, 404);
+    return r ? json({ code: r.code, pct: r.pct, until: r.until || 0 }) : json({ error: "Bunday promokod yo'q yoki muddati tugagan" }, 404);
   }
   if (p === '/api/auth/start' && M === 'POST') {
     ctx.waitUntil(ensureHook(env, origin));
@@ -717,7 +721,7 @@ async function api(req, env, url, ctx) {
     if (M === 'POST' && 'notify' in body) await env.DB.prepare('UPDATE users SET notify=? WHERE id=?').bind(body.notify ? 1 : 0, user.id).run();
     if (M === 'POST' && 'alf' in body && (body.alf ? 1 : 0) !== user.alf) ctx.waitUntil(env.DB.prepare('UPDATE users SET alf=? WHERE id=?').bind(body.alf ? 1 : 0, user.id).run());
     const orders = (await env.DB.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 50').bind(user.id).all()).results.map(o => pub(o));
-    return json({ user: { name: user.tg_name, username: user.tg_user, notify: M === 'POST' && 'notify' in body ? !!body.notify : !!user.notify }, orders });
+    return json({ user: { name: user.tg_name, username: user.tg_user, notify: M === 'POST' && 'notify' in body ? !!body.notify : !!user.notify }, orders, free: await freeOk(env, user.id) });
   }
   if (p === '/api/logout' && M === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')).run();
@@ -745,10 +749,21 @@ async function api(req, env, url, ctx) {
     const params = { bet: String(body.bet || '').slice(0, 4), til: body.til, f: body.f, src: body.src, sl: body.sl, tit: body.tit };
     const pr = o.promo ? await promoOf(env, o.promo) : null;
     if (o.promo && !pr) return json({ error: "Promokod yaroqsiz yoki muddati tugagan" }, 400);
-    const b = bill(o, pr ? pr.pct : 0), id = 'B' + code(7);
+    let free = o.type === 'taqdimot' && o.plan === FREE_PLAN && await freeOk(env, user.id);
+    let b = bill(o, pr ? pr.pct : 0, free), id = 'B' + code(7);
+    /* To'liq bepul bo'lsa: bitta foydalanuvchiga bir marta (kv qatori bilan qulflanadi) va yozish darhol boshlanadi */
+    if (free && b.total === 0) {
+      const lk = await env.DB.prepare('INSERT OR IGNORE INTO kv(k,v) VALUES(?,?)').bind('free:' + user.id, id).run();
+      if (!lk.meta.changes) { free = false; b = bill(o, pr ? pr.pct : 0, false); }
+    }
+    const start = free && b.total === 0;
     const ol = outlineOf(o);
-    await env.DB.prepare("INSERT INTO orders(id,user_id,type,topic,params,plan,adds,price,bill,status,outline,parts,created) VALUES(?,?,?,?,?,?,?,?,?,'new',?,'[]',?)")
-      .bind(id, user.id, o.type, topic, JSON.stringify(params), o.plan, JSON.stringify(b.ad), b.total, JSON.stringify(b), JSON.stringify(ol), now()).run();
+    await env.DB.prepare("INSERT INTO orders(id,user_id,type,topic,params,plan,adds,price,bill,status,outline,parts,created,paid_at,code) VALUES(?,?,?,?,?,?,?,?,?,?,?,'[]',?,?,?)")
+      .bind(id, user.id, o.type, topic, JSON.stringify(params), o.plan, JSON.stringify(b.ad), b.total, JSON.stringify(b), start ? 'writing' : 'new', JSON.stringify(ol), now(), start ? now() : null, start ? 'FREE' : null).run();
+    if (start) {
+      ctx.waitUntil(notifyAdmin(env, `🎁 Bepul taqdimot (birinchi buyurtma) ${id}\n«${topic.slice(0, 120)}»\nMijoz: ${who(user)} — yozish boshlandi.`));
+      return json({ id, bill: b, pay: PAY, started: true });
+    }
     ctx.waitUntil(notifyAdmin(env, `🆕 Yangi buyurtma ${id}\n${TYPES[o.type].name} · ${PLANS[o.plan].name}\n«${topic.slice(0, 120)}»\nSumma: ${fmtSom(b.total)}${b.code ? ' (promokod ' + b.code + ')' : ''}\nMijoz: ${who(user)}\n\nTo'lov kutilmoqda.`));
     return json({ id, bill: b, pay: PAY });
   }
