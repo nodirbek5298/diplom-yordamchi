@@ -462,6 +462,58 @@ async function remindTick(env) {
   }
 }
 
+/* ---------- Admin: kunlik hisobot (har kuni 21:00, Toshkent) ---------- */
+async function dayReport(env, d = tday()) {
+  const t0 = Date.parse(d) - 5 * 3600000, t1 = t0 + 864e5, f = (await funnelOf(env, d, d))[0] || {};
+  const one = (q, ...b) => env.DB.prepare(q).bind(...b).first();
+  const pd = await one("SELECT COUNT(*) n, COALESCE(SUM(price),0) s, COALESCE(SUM(cost),0) c FROM orders WHERE paid_at>=? AND paid_at<? AND status!='cancelled' AND COALESCE(code,'')!='FREE'", t0, t1);
+  const py = await one("SELECT COALESCE(SUM(price),0) s FROM orders WHERE paid_at>=? AND paid_at<? AND status!='cancelled' AND COALESCE(code,'')!='FREE'", t0 - 864e5, t0);
+  const fr = await one("SELECT COUNT(*) n FROM orders WHERE code='FREE' AND created>=? AND created<?", t0, t1);
+  const nu = await one("SELECT COUNT(*) n FROM users WHERE created>=? AND created<? AND tg_id NOT LIKE 'test%'", t0, t1);
+  const un = await one("SELECT COUNT(*) n, COALESCE(SUM(price),0) s FROM orders WHERE status='new' AND created>?", now() - 3 * 864e5);
+  const rc = await one("SELECT COUNT(*) n FROM orders WHERE status='new' AND receipt_at IS NOT NULL");
+  const er = await one("SELECT COUNT(*) n FROM orders WHERE err IS NOT NULL AND status IN ('writing','error')");
+  const wr = await one("SELECT COUNT(*) n FROM orders WHERE status='writing' AND err IS NULL");
+  const top = (await env.DB.prepare("SELECT type, COUNT(*) n FROM orders WHERE paid_at>=? AND paid_at<? AND status!='cancelled' GROUP BY type ORDER BY n DESC LIMIT 3").bind(t0, t1).all()).results;
+  const dif = py.s ? Math.round((pd.s - py.s) / py.s * 100) : null;
+  const [y, m, dd] = d.split('-');
+  return [`📊 Kunlik hisobot · ${dd}.${m}.${y}`, '',
+    `💰 Tushum: ${fmtSom(pd.s)}${dif === null ? '' : ` (kechagiga nisbatan ${dif >= 0 ? '+' : ''}${dif}%)`}`,
+    `🧾 To'langan buyurtma: ${pd.n}${fr.n ? ` · 🎁 bepul taqdimot: ${fr.n}` : ''}`,
+    `🤖 AI xarajati: $${(+pd.c).toFixed(2)}`, '',
+    `👀 Saytga kirdi: ${f.v || 0}`, `🖱 Ish turini tanladi: ${f.w || 0}`, `🔑 Hisobga kirdi: ${f.l || 0}`, `📝 Buyurtma berdi: ${f.o || 0}`, `👤 Yangi foydalanuvchi: ${nu.n}`,
+    top.length ? `\n🏆 Ko'p sotilgan: ${top.map(r => `${TYPES[r.type]?.name || r.type} (${r.n})`).join(', ')}` : '', '',
+    `⏳ To'lov kutayotgan (3 kun): ${un.n} ta · ${fmtSom(un.s)}`, rc.n ? `🧾 Tekshirilmagan chek: ${rc.n} ta` : '',
+    `✍️ Hozir yozilmoqda: ${wr.n}`, er.n ? `⚠️ Xatoda turgan: ${er.n} ta — admin panelda «Qayta» ni bosing` : ''].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n').trim();
+}
+async function reportTick(env) {
+  const t = now(), d = tday(t), h = new Date(t + 5 * 3600000).getUTCHours();
+  if (h < 21 || (await kvGet(env, 'repOff')) === '1' || (await kvGet(env, 'repDay')) === d || !(await kvGet(env, 'adminChat'))) return;
+  const r = await env.DB.prepare("INSERT INTO kv(k,v) VALUES('repDay',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v WHERE v!=excluded.v").bind(d).run();
+  if (!r.meta.changes) return;
+  const origin = (await kvGet(env, 'origin')) || '';
+  await notifyAdmin(env, await dayReport(env, d), origin ? { reply_markup: { inline_keyboard: [[{ text: '⚙️ Admin panel', url: origin + '/admin' }]] } } : {});
+}
+
+/* ---------- Admin: to'lamay ketganlarga qo'lda eslatma (bitta buyurtmaga 12 soatda 1 marta) ---------- */
+async function nudge(env, ids, pc) {
+  const promo = pc ? await promoOf(env, pc) : null, origin = (await kvGet(env, 'origin')) || '';
+  let sent = 0, skip = 0;
+  for (const id of ids.slice(0, 40)) {
+    const o = await env.DB.prepare("SELECT o.id, o.topic, o.price, o.type, o.bill, u.tg_id FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=? AND o.status='new' AND u.blocked=0 AND u.tg_id NOT LIKE 'test%'").bind(String(id)).first();
+    const last = +(await kvGet(env, 'nudge:' + id) || 0);
+    if (!o || now() - last < 12 * 3600000) { skip++; continue; }
+    const has = JSON.parse(o.bill || '{}').code, np = promo && !has ? Math.round(o.price * (100 - promo.pct) / 100 / 100) * 100 : 0;
+    const text = `👋 Buyurtmangiz hali kutyapti!\n\n${TYPES[o.type]?.name || ''}: «${o.topic.slice(0, 100)}»\nSumma: ${fmtSom(o.price)}` +
+      (np ? `\n\n🎁 Siz uchun maxsus: ${promo.code} promokodi bilan −${promo.pct}% — atigi ${fmtSom(np)}.\nBuyurtmani ochib, promokodni kiriting.` : '') +
+      `\n\nTo'lov qilsangiz, ishingiz darhol yozila boshlaydi. Savol bo'lsa: ${PAY.tg}`;
+    const j = await tg(env, 'sendMessage', { chat_id: o.tg_id, text, reply_markup: origin ? { inline_keyboard: [[{ text: "📂 Buyurtmani ochish", url: origin + '/?o=' + o.id }]] } : undefined }).catch(() => ({}));
+    if (j.ok) { sent++; await kvSet(env, 'nudge:' + id, now()); await kvSet(env, 'await:' + o.tg_id, o.id); } else { skip++; if (j.error_code === 403) await env.DB.prepare('UPDATE users SET blocked=1 WHERE tg_id=?').bind(o.tg_id).run(); }
+    await new Promise(z => setTimeout(z, 60));
+  }
+  return { sent, skip, promo: promo ? promo.code : null };
+}
+
 async function work(env, id, budget) {
   const t0 = now();
   const lock = await env.DB.prepare("UPDATE orders SET lock_until=? WHERE id=? AND status='writing' AND lock_until<?").bind(t0 + 200000, id, t0).run();
@@ -638,7 +690,31 @@ async function api(req, env, url, ctx) {
       const reviews = (await env.DB.prepare('SELECT r.*, o.topic, o.type, u.tg_name, u.tg_user FROM reviews r LEFT JOIN orders o ON o.id=r.order_id LEFT JOIN users u ON u.id=r.user_id ORDER BY COALESCE(r.created, r.asked) DESC LIMIT 100').all()).results;
       ctx.waitUntil(ensureHook(env, origin));
       const funnel = await funnelOf(env, tday(now() - 6 * 864e5), tday());
-      return json({ reviews, funnel, from, people, promos, casts, adminTg, orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
+      const nudges = Object.fromEntries((await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'nudge:%'").all()).results.map(r => [r.k.slice(6), +r.v]));
+      const repOn = (await kvGet(env, 'repOff')) !== '1';
+      return json({ reviews, funnel, nudges, repOn, from, people, promos, casts, adminTg, orders: orders.map(o => ({ ...pub(o), uid: o.user_id, user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
+    }
+    if (p === '/api/admin/report' && M === 'POST') {
+      if (body.act === 'toggle') { await kvSet(env, 'repOff', body.on ? '0' : '1'); return json({ ok: true }); }
+      if (body.act === 'text') return json({ text: await dayReport(env) });
+      if (!(await kvGet(env, 'adminChat'))) return json({ error: "Avval Telegramni ulang" }, 400);
+      const j = await notifyAdmin(env, await dayReport(env));
+      return j && j.ok ? json({ ok: true }) : json({ error: "Telegramga yuborilmadi" }, 400);
+    }
+    if (p === '/api/admin/nudge' && M === 'POST') {
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+      if (!ids.length) return json({ error: 'Buyurtma tanlanmagan' }, 400);
+      if (!env.TG_TOKEN) return json({ error: 'Bot ulanmagan' }, 400);
+      const pc = String(body.promo || '').trim().toUpperCase();
+      if (pc && !(await promoOf(env, pc))) return json({ error: `${pc} promokodi faol emas` }, 400);
+      return json(await nudge(env, ids, pc));
+    }
+    if (p === '/api/admin/user') {
+      const id = +url.searchParams.get('id');
+      const u = await env.DB.prepare('SELECT id, tg_id, tg_name, tg_user, created, last_seen, site, nomail, blocked, notify FROM users WHERE id=?').bind(id).first();
+      if (!u) return json({ error: 'Foydalanuvchi topilmadi' }, 404);
+      const orders = (await env.DB.prepare('SELECT o.id, o.type, o.topic, o.plan, o.price, o.status, o.created, o.paid_at, o.code, o.err, o.bill, r.stars, r.text rv FROM orders o LEFT JOIN reviews r ON r.order_id=o.id WHERE o.user_id=? ORDER BY o.created DESC LIMIT 100').bind(id).all()).results;
+      return json({ user: u, orders: orders.map(o => ({ ...o, typeName: TYPES[o.type]?.name, promo: JSON.parse(o.bill || '{}').code || null, bill: undefined })) });
     }
     if (p === '/api/admin/code' && M === 'POST') {
       const c = 'BTR-' + code(4);
@@ -832,6 +908,7 @@ export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(castTick(env));
     ctx.waitUntil(remindTick(env));
+    ctx.waitUntil(reportTick(env));
     const rows = (await env.DB.prepare("SELECT id FROM orders WHERE status='writing' AND lock_until<? ORDER BY paid_at LIMIT 3").bind(now()).all()).results;
     for (const r of rows) ctx.waitUntil(work(env, r.id, 240000));
   }
