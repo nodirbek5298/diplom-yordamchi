@@ -61,6 +61,18 @@ const who = u => u ? (u.tg_user ? '@' + u.tg_user : u.tg_name || 'mijoz') : 'mij
 const promoOf = (env, c) => c ? env.DB.prepare('SELECT * FROM promos WHERE code=? AND active=1 AND (until=0 OR until>?) AND (max_uses=0 OR used<max_uses)').bind(c, now()).first() : null;
 const usePromo = (env, b) => { const c = JSON.parse(b || '{}').code; return c ? env.DB.prepare('UPDATE promos SET used=used+1 WHERE code=?').bind(c).run() : null; };
 const tday = (t = now()) => new Date(t + 5 * 3600000).toISOString().slice(0, 10); // Toshkent kuni (UTC+5)
+
+/* Tashriflar voronkasi: a..b kunlari (Toshkent vaqti, YYYY-MM-DD) */
+async function funnelOf(env, a, b) {
+  const fn = {};
+  for (let t = Date.parse(a); t <= Date.parse(b); t += 864e5) fn[new Date(t).toISOString().slice(0, 10)] = { v: 0, w: 0, l: 0, o: 0, p: 0 };
+  for (const r of (await env.DB.prepare('SELECT day, ev, COUNT(*) n FROM hits WHERE day>=? AND day<=? GROUP BY day, ev').bind(a, b).all()).results) if (fn[r.day]) fn[r.day][r.ev] = r.n;
+  const oday = c => `strftime('%Y-%m-%d', ${c} / 1000 + 18000, 'unixepoch')`;
+  const t0 = Date.parse(a) - 5 * 3600000, t1 = Date.parse(b) + 19 * 3600000;
+  for (const r of (await env.DB.prepare(`SELECT ${oday('created')} day, COUNT(*) n FROM orders WHERE created>=? AND created<? GROUP BY day`).bind(t0, t1).all()).results) if (fn[r.day]) fn[r.day].o = r.n;
+  for (const r of (await env.DB.prepare(`SELECT ${oday('paid_at')} day, COUNT(*) n FROM orders WHERE paid_at>=? AND paid_at<? GROUP BY day`).bind(t0, t1).all()).results) if (fn[r.day]) fn[r.day].p = r.n;
+  return Object.entries(fn).map(([day, x]) => ({ day, ...x }));
+}
 const kvSet = (env, k, v) => env.DB.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind(k, String(v)).run();
 
 /* ---------- Yangi o'zbek alifbosi (2026): Oʻ→Ö, Gʻ→Ğ, Sh→Ş, Ch→Ç, tutuq → ʼ (saytdagi bilan bir xil) ---------- */
@@ -601,6 +613,14 @@ async function api(req, env, url, ctx) {
   }
   if (p.startsWith('/api/admin/')) {
     if (!await adminOk(req, env)) return json({ error: 'admin' }, 401);
+    if (p === '/api/admin/funnel') {
+      const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+      let a = url.searchParams.get('a'), b = url.searchParams.get('b');
+      if (!ok(a) || !ok(b)) { a = tday(now() - 6 * 864e5); b = tday(); }
+      if (a > b) [a, b] = [b, a];
+      if (Date.parse(b) - Date.parse(a) > 92 * 864e5) a = new Date(Date.parse(b) - 92 * 864e5).toISOString().slice(0, 10);
+      return json({ a, b, funnel: await funnelOf(env, a, b) });
+    }
     if (p === '/api/admin/stats') {
       const orders = (await env.DB.prepare('SELECT o.*, u.tg_user, u.tg_name FROM orders o LEFT JOIN users u ON u.id=o.user_id ORDER BY o.created DESC LIMIT 200').all()).results;
       const codes = (await env.DB.prepare('SELECT * FROM codes ORDER BY created DESC LIMIT 60').all()).results;
@@ -613,13 +633,7 @@ async function api(req, env, url, ctx) {
       const adminTg = !!(await kvGet(env, 'adminChat'));
       const reviews = (await env.DB.prepare('SELECT r.*, o.topic, o.type, u.tg_name, u.tg_user FROM reviews r LEFT JOIN orders o ON o.id=r.order_id LEFT JOIN users u ON u.id=r.user_id ORDER BY COALESCE(r.created, r.asked) DESC LIMIT 100').all()).results;
       ctx.waitUntil(ensureHook(env, origin));
-      const d0 = tday(now() - 6 * 864e5), fn = {};
-      for (let i = 6; i >= 0; i--) fn[tday(now() - i * 864e5)] = { v: 0, w: 0, l: 0, o: 0, p: 0 };
-      for (const r of (await env.DB.prepare('SELECT day, ev, COUNT(*) n FROM hits WHERE day>=? GROUP BY day, ev').bind(d0).all()).results) if (fn[r.day]) fn[r.day][r.ev] = r.n;
-      const oday = c => `strftime('%Y-%m-%d', ${c} / 1000 + 18000, 'unixepoch')`;
-      for (const r of (await env.DB.prepare(`SELECT ${oday('created')} day, COUNT(*) n FROM orders WHERE created>=? GROUP BY day`).bind(now() - 8 * 864e5).all()).results) if (fn[r.day]) fn[r.day].o = r.n;
-      for (const r of (await env.DB.prepare(`SELECT ${oday('paid_at')} day, COUNT(*) n FROM orders WHERE paid_at>=? GROUP BY day`).bind(now() - 8 * 864e5).all()).results) if (fn[r.day]) fn[r.day].p = r.n;
-      const funnel = Object.entries(fn).map(([day, x]) => ({ day, ...x }));
+      const funnel = await funnelOf(env, tday(now() - 6 * 864e5), tday());
       return json({ reviews, funnel, from, people, promos, casts, adminTg, orders: orders.map(o => ({ ...pub(o), user: o.tg_user ? '@' + o.tg_user : o.tg_name, cost: o.cost, paid_at: o.paid_at })), codes, users, plans: Object.fromEntries(Object.keys(PLANS).map(k => [k, { key: planOn(env, k), on: !off[k], ai: PLANS[k].ai }])) });
     }
     if (p === '/api/admin/code' && M === 'POST') {
