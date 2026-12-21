@@ -211,6 +211,7 @@ async function onTelegram(req, env, u) {
   const m = u.message;
   if (!m || !m.from) return new Response('ok');
   const tgId = String(m.from.id);
+  if (m.voice || m.audio || m.video_note) return onVoice(env, m, tgId, m.chat.id);
   if (m.photo || m.document) return onReceipt(env, m, tgId, m.chat.id);
   if (!m.text) return new Response('ok');
   const origin = (await kvGet(env, 'origin')) || '';
@@ -280,7 +281,7 @@ async function onTelegram(req, env, u) {
   }
   if (/^\/start/.test(m.text)) {
     await env.DB.prepare('UPDATE users SET nomail=0 WHERE tg_id=?').bind(tgId).run();
-    await tg(env, 'sendMessage', { chat_id: chat, text: "Assalomu alaykum! 👋\n\nBitiruv — diplom, kurs ishi, referat va taqdimotlarni AI yordamida tayyorlaymiz.\n\n• Saytda «Telegram orqali kirish» ni bossangiz, shu bot orqali kabinetga kirasiz.\n• Ishingiz tayyor bo'lganda shu yerga xabar keladi.\n• /buyurtmalarim — buyurtmalaringiz holati.\n\n📱 Pastdagi «Ilova» tugmasi orqali saytni Telegram'dan chiqmasdan ochishingiz mumkin.", reply_markup: origin ? { inline_keyboard: [[{ text: '📱 Ilovani ochish', web_app: { url: origin } }], [{ text: '🌐 Saytni brauzerda ochish', url: origin }]] } : go });
+    await tg(env, 'sendMessage', { chat_id: chat, text: "Assalomu alaykum! 👋\n\nBitiruv — diplom, kurs ishi, referat va taqdimotlarni AI yordamida tayyorlaymiz.\n\n• Saytda «Telegram orqali kirish» ni bossangiz, shu bot orqali kabinetga kirasiz.\n• Ishingiz tayyor bo'lganda shu yerga xabar keladi.\n• 🎙 Ovozli xabar yuboring — masalan «Kurs ishi kerak, mavzusi …, 30 bet» — buyurtmani o'zim to'ldiraman.\n• /buyurtmalarim — buyurtmalaringiz holati.\n\n📱 Pastdagi «Ilova» tugmasi orqali saytni Telegram'dan chiqmasdan ochishingiz mumkin.", reply_markup: origin ? { inline_keyboard: [[{ text: '📱 Ilovani ochish', web_app: { url: origin } }], [{ text: '🌐 Saytni brauzerda ochish', url: origin }]] } : go });
   } else if (await kvGet(env, 'await:' + tgId)) await tg(env, 'sendMessage', { chat_id: chat, text: "To'lov chekini rasm (skrinshot) yoki fayl ko'rinishida yuboring." });
   return new Response('ok');
 }
@@ -352,6 +353,97 @@ async function ai(env, plan, sys, prompt, maxTok = 8192) {
     await new Promise(z => setTimeout(z, 1500 * (i + 1)));
   }
   throw new Error(errs.slice(-3).join(' | ') || 'AI javob bermadi');
+}
+/* ---------- Rasm va ovozni tushunish (Gemini multimodal) ---------- */
+const b64 = buf => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
+async function gemJSON(env, mime, data, prompt) {
+  if (!env.GEMINI_KEY) throw new Error('AI ulanmagan');
+  const errs = [];
+  for (let i = 0; i < 4; i++) {
+    const m = GEM[i % GEM.length];
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data } }, { text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192, temperature: 0.1 } }), signal: AbortSignal.timeout(60000) });
+      const j = await r.json().catch(() => ({}));
+      const t = (j.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('').trim();
+      if (r.ok && t) return JSON.parse(t.replace(/^```(json)?|```$/g, '').trim());
+      errs.push(`${m} ${r.status} ${(j.error?.message || '').slice(0, 80)}`);
+      if (r.status === 401 || r.status === 403) break;
+    } catch (e) { errs.push(String(e.message || e).slice(0, 80)); }
+    await new Promise(z => setTimeout(z, 800 * (i + 1)));
+  }
+  throw new Error(errs.slice(-2).join(' | ') || "AI javob bermadi");
+}
+/* Kunlik cheklov (IP yoki Telegram ID bo'yicha) — bepul vositalarni suiiste'mol qilmaslik uchun */
+async function limitOk(env, key, max) {
+  const k = `lim:${tday()}:${key}`, n = +(await kvGet(env, k) || 0);
+  if (n >= max) return false;
+  await kvSet(env, k, n + 1); return true;
+}
+const REQ_PROMPT = `Rasmda universitet/kafedraning kurs ishi, diplom ishi, referat yoki maqolani rasmiylashtirish talablari (uslubiy ko'rsatma) bor. Uni diqqat bilan o'qi (o'zbek, rus yoki ingliz tilida bo'lishi mumkin) va FAQAT JSON qaytar. Rasmda aniq yozilmagan maydonni qo'shma (taxmin qilma).
+Maydonlar:
+"font": shrift nomi (masalan "Times New Roman"),
+"size": shrift o'lchami pt, son,
+"ln": qatorlar oralig'i (interval), son (1, 1.15, 1.5, 2),
+"ind": xatboshi (abzats) sm, son,
+"al": "Ikki tomonga" yoki "Chapga",
+"L","R","T","B": chap, o'ng, yuqori, pastki hoshiya sm, son,
+"num": sahifa raqami joyi — "Pastda o'rtada", "Pastda o'ngda" yoki "Tepada o'ngda",
+"pages": hajmi (bet), son — oraliq bo'lsa eng kattasi,
+"refs": adabiyotlar soni (kamida), son,
+"cit": iqtiboslar soni, son,
+"st": havola uslubi — "kv" ([1] kvadrat qavs, GOST), "apa" (APA, muallif-yil) yoki "sn" (sahifa ostida snoska),
+"yr": manbalar yili — "So'nggi 5 yil" yoki "So'nggi 10 yil",
+"otm": OTM nomi, "kaf": kafedra nomi,
+"found": rasmdan topilgan talablar ro'yxati, har biri qisqa o'zbekcha jumla (eng ko'pi 12 ta),
+"ok": rasmda rasmiylashtirish talablari bormi — true yoki false.`;
+const VOICE_PROMPT = t => `Bu — talabaning Telegram botga yuborgan ovozli xabari. U ilmiy ish buyurtma qilmoqchi. Gapini tushun (o'zbek, rus yoki aralash bo'lishi mumkin) va FAQAT JSON qaytar. Aytilmagan maydonni qo'shma.
+"text": aytilgan gapning to'liq matni (o'zbek lotinida),
+"ty": ish turi — ${Object.entries(TYPES).map(([k, v]) => `"${k}" (${v.name})`).join(', ')},
+"mavzu": ishning mavzusi — akademik uslubda, to'liq va to'g'ri yozilgan (bosh harf bilan, oxirida nuqtasiz),
+"fan": fan yoki yo'nalish,
+"bet": hajmi (bet yoki slayd soni), son,
+"til": ish tili — "O'zbek", "Rus" yoki "Ingliz",
+"muddat": qachongacha kerakligi, qisqa (masalan "juma kuni", "3 kunda"),
+"otm": universitet nomi, "stu": talabaning ismi-familiyasi, "rah": ilmiy rahbar,
+"ok": bu haqiqatan ish buyurtmasimi — true yoki false.
+Bugungi sana: ${t}.`;
+async function onVoice(env, m, tgId, chat) {
+  const v = m.voice || m.audio || m.video_note;
+  const say = (text, extra = {}) => tg(env, 'sendMessage', { chat_id: chat, text, ...extra });
+  if ((v.duration || 0) > 180) { await say("🎙 Ovozli xabar 3 daqiqadan oshmasin — qisqaroq qilib qayta yuboring."); return new Response('ok'); }
+  if (!(await limitOk(env, 'v' + tgId, 15))) { await say("Bugun ovozli buyurtmalar soni tugadi. Ertaga urinib ko'ring yoki saytda yozib buyurtma bering."); return new Response('ok'); }
+  await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+  let d;
+  try {
+    const f = await tg(env, 'getFile', { file_id: v.file_id });
+    if (!f.ok) throw new Error('fayl olinmadi');
+    const r = await fetch(`https://api.telegram.org/file/bot${env.TG_TOKEN}/${f.result.file_path}`);
+    const buf = await r.arrayBuffer();
+    const mime = m.video_note ? 'video/mp4' : (v.mime_type || 'audio/ogg');
+    d = await gemJSON(env, mime, b64(buf), VOICE_PROMPT(tday()));
+  } catch (e) {
+    await say("😔 Ovozni tushuna olmadim. Iltimos, qayta yuboring yoki saytda yozib buyurtma bering.");
+    await notifyAdmin(env, `⚠️ Ovozli buyurtma xatosi: ${String(e.message || e).slice(0, 200)}`);
+    return new Response('ok');
+  }
+  const ty = TYPES[d.ty] ? d.ty : null;
+  if (!d.ok || !d.mavzu) {
+    await say(`🎙 Eshitdim: «${String(d.text || '').slice(0, 300)}»\n\nLekin buyurtmani tushunmadim. Shunday ayting: «Kurs ishi kerak, iqtisodiyotdan, mavzusi …, 30 bet, o'zbek tilida».`);
+    return new Response('ok');
+  }
+  const dr = { ty: ty || 'kurs', mavzu: String(d.mavzu).slice(0, 300), bet: +d.bet || 0, til: ['Rus', 'Ingliz'].includes(d.til) ? d.til : "O'zbek",
+    fan: String(d.fan || '').slice(0, 80), muddat: String(d.muddat || '').slice(0, 60), otm: String(d.otm || '').slice(0, 120), stu: String(d.stu || '').slice(0, 80), rah: String(d.rah || '').slice(0, 80) };
+  const tok = rnd(16);
+  await kvSet(env, 'draft:' + tok, JSON.stringify({ ...dr, exp: now() + 7 * 864e5 }));
+  const origin = (await kvGet(env, 'origin')) || '';
+  const L = [`📘 Turi: ${TYPES[dr.ty].name}`, dr.fan && `📚 Fan: ${dr.fan}`, `📝 Mavzu: ${dr.mavzu}`, dr.bet && `📄 Hajmi: ~${dr.bet} ${TYPES[dr.ty].slides ? 'slayd' : 'bet'}`,
+    `🌐 Til: ${dr.til}`, dr.muddat && `⏰ Muddat: ${dr.muddat}`, dr.otm && `🏛 OTM: ${dr.otm}`, dr.stu && `👤 Talaba: ${dr.stu}`].filter(Boolean);
+  const link = origin + '/?d=' + tok;
+  await say(`🎙 Tushundim! Buyurtmangiz:\n\n${L.join('\n')}\n\nPastdagi tugmani bosing — buyurtma shu ma'lumotlar bilan ochiladi, u yerda tekshirib, o'zgartirishingiz mumkin. Noto'g'ri bo'lsa — qayta ovozli xabar yuboring.`,
+    origin ? { reply_markup: { inline_keyboard: [[{ text: '✅ Buyurtmani ochish', web_app: { url: link } }], [{ text: '🌐 Brauzerda ochish', url: link }]] } } : {});
+  await notifyAdmin(env, `🎙 Ovozli buyurtma qoralamasi\n${TYPES[dr.ty].name}: «${dr.mavzu.slice(0, 100)}»\nMijoz: ${who({ tg_user: m.from.username, tg_name: m.from.first_name })}`);
+  return new Response('ok');
 }
 const planOn = (env, p) => ({ gemini: !!env.GEMINI_KEY, claude: !!env.CLAUDE_KEY, openai: !!env.OPENAI_KEY })[PLANS[p].ai];
 
@@ -616,6 +708,21 @@ async function api(req, env, url, ctx) {
     const rows = (await env.DB.prepare('SELECT r.stars, r.text, r.created, o.type, u.tg_name FROM reviews r JOIN orders o ON o.id=r.order_id JOIN users u ON u.id=r.user_id WHERE r.shown=1 AND r.stars IS NOT NULL ORDER BY r.created DESC LIMIT 12').all()).results;
     const nm = s => { const [a, b] = String(s || 'Mijoz').trim().split(/\s+/); return a.slice(0, 20) + (b ? ' ' + b[0] + '.' : ''); };
     return json({ reviews: rows.map(r => ({ stars: r.stars, text: r.text || '', created: r.created, type: TYPES[r.type]?.name || '', name: nm(r.tg_name) })) });
+  }
+  /* Talablarni rasmdan o'qish: brauzer rasmni kichraytirib yuboradi, AI talablarni JSON qilib qaytaradi */
+  if (p === '/api/req-photo' && M === 'POST') {
+    const m = String(body.img || '').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if (!m || m[2].length > 4e6) return json({ error: "Rasm noto'g'ri yoki juda katta" }, 400);
+    const ip = req.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limitOk(env, 'r' + ip, 20))) return json({ error: "Bugungi limit tugadi — talablarni qo'lda kiriting" }, 429);
+    try { const d = await gemJSON(env, m[1], m[2], REQ_PROMPT); await kvSet(env, 'stat:reqphoto:' + tday(), +(await kvGet(env, 'stat:reqphoto:' + tday()) || 0) + 1); return json(d); }
+    catch (e) { return json({ error: "Rasmni o'qib bo'lmadi. Aniqroq rasmga oling yoki qo'lda kiriting." }, 502); }
+  }
+  /* Ovozli buyurtma qoralamasi (bot yaratadi, sayt ochadi) */
+  if (p === '/api/draft') {
+    const t = String(url.searchParams.get('d') || '');
+    const d = /^[A-Za-z0-9_-]{16}$/.test(t) ? JSON.parse((await kvGet(env, 'draft:' + t)) || 'null') : null;
+    return d && d.exp > now() ? json(d) : json({ error: 'Qoralama topilmadi yoki eskirgan' }, 404);
   }
   if (p === '/api/promo') {
     const r = await promoOf(env, String(url.searchParams.get('c') || '').trim().toUpperCase());
